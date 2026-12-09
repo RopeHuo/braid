@@ -71,7 +71,7 @@ export function AgentModelControl({
     <div className="flex min-w-0 items-center gap-1.5">
       <div className="relative min-w-0">
         <button
-          className="flex min-w-0 items-center gap-1.5 px-1.5 py-0.5 font-mono text-[10px] text-muted transition-colors hover:text-paper disabled:hover:text-muted"
+          className="flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 font-mono text-[10px] text-muted transition-colors hover:bg-panel/60 hover:text-paper disabled:hover:bg-transparent disabled:hover:text-muted"
           disabled={locked}
           onClick={() => toggle('agent')}
           type="button"
@@ -94,7 +94,7 @@ export function AgentModelControl({
               className="fixed inset-0 z-20"
               onClick={() => setMenu(null)}
             />
-            <div className="absolute bottom-full left-0 z-30 mb-2 w-[310px] border border-line bg-panel shadow-2xl">
+            <div className="absolute bottom-full left-0 z-30 mb-2 w-[310px] rounded-xl border border-line bg-panel shadow-2xl">
               {inConversation.length > 0 ? (
                 <Section label="In this conversation">
                   {inConversation.map((agent) => (
@@ -142,7 +142,7 @@ export function AgentModelControl({
                   <form onSubmit={(event) => void submit(event)}>
                     <input
                       autoFocus
-                      className="w-full border border-line bg-transparent px-2 py-1.5 font-mono text-[11px] text-paper outline-none placeholder:text-dim/60 focus:border-line-strong"
+                      className="w-full rounded-md border border-line bg-transparent px-2 py-1.5 font-mono text-[11px] text-paper outline-none placeholder:text-dim/60 focus:border-line-strong"
                       disabled={busy}
                       onChange={(event) => setCommand(event.target.value)}
                       placeholder="opencode acp"
@@ -151,14 +151,14 @@ export function AgentModelControl({
                     />
                     <div className="mt-1.5 flex items-center gap-2">
                       <button
-                        className="bg-paper px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-ink disabled:bg-line disabled:text-dim"
+                        className="rounded-md bg-paper px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-ink disabled:bg-line disabled:text-dim"
                         disabled={busy || !command.trim()}
                         type="submit"
                       >
                         {busy ? 'Connecting…' : 'Add'}
                       </button>
                       <button
-                        className="px-1.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-dim hover:text-muted"
+                        className="rounded-md px-1.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-dim hover:bg-panel hover:text-muted"
                         onClick={() => {
                           setAdding(false)
                           setError(null)
@@ -176,7 +176,7 @@ export function AgentModelControl({
                   </form>
                 ) : (
                   <button
-                    className="w-full px-1.5 py-1 text-left font-mono text-[10px] uppercase tracking-[0.12em] text-dim transition-colors hover:text-paper disabled:hover:text-dim"
+                    className="w-full rounded-md px-2 py-1 text-left font-mono text-[10px] uppercase tracking-[0.12em] text-dim transition-colors hover:bg-panel hover:text-paper disabled:hover:bg-transparent disabled:hover:text-dim"
                     disabled={locked}
                     onClick={() => setAdding(true)}
                     type="button"
@@ -196,7 +196,7 @@ export function AgentModelControl({
 
           <div className="relative min-w-0">
             <button
-              className="flex min-w-0 items-center gap-1.5 px-1.5 py-0.5 font-mono text-[10px] text-muted transition-colors hover:text-paper disabled:hover:text-muted"
+              className="flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 font-mono text-[10px] text-muted transition-colors hover:bg-panel/60 hover:text-paper disabled:hover:bg-transparent disabled:hover:text-muted"
               disabled={locked}
               onClick={() => toggle('model')}
               type="button"
@@ -213,12 +213,12 @@ export function AgentModelControl({
                   className="fixed inset-0 z-20"
                   onClick={() => setMenu(null)}
                 />
-                <div className="absolute bottom-full left-0 z-30 mb-2 max-h-[340px] w-[320px] overflow-y-auto border border-line bg-panel shadow-2xl">
+                <div className="absolute bottom-full left-0 z-30 mb-2 max-h-[340px] w-[320px] overflow-y-auto rounded-xl border border-line bg-panel shadow-2xl">
                   {groupModels(runtime.models).map(([label, models]) => (
                     <Section key={label} label={label}>
                       {models.map((model) => (
                         <button
-                          className="flex w-full items-baseline gap-2 px-3 py-1.5 text-left transition-colors hover:bg-panel disabled:hover:bg-transparent"
+                          className="flex w-full items-baseline gap-2 rounded-md px-3 py-1.5 text-left transition-colors hover:bg-panel disabled:hover:bg-transparent"
                           disabled={locked}
                           key={model.value}
                           onClick={() => {
@@ -262,7 +262,7 @@ function Section({
   children: ReactNode
 }): JSX.Element {
   return (
-    <section className="py-1.5">
+    <section className="px-1 py-1.5">
       <p className="px-3 py-1 font-mono text-[8.5px] uppercase tracking-[0.16em] text-dim/70">
         {label}
       </p>
@@ -286,7 +286,7 @@ function AgentItem({
 }): JSX.Element {
   return (
     <button
-      className="flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-panel disabled:hover:bg-transparent"
+      className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left transition-colors hover:bg-panel disabled:hover:bg-transparent"
       disabled={disabled}
       onClick={onSelect}
       type="button"

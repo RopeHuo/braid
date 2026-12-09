@@ -1,4 +1,13 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeTheme,
+  shell,
+  type MenuItemConstructorOptions,
+} from 'electron'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { ConversationManager } from './conversations'
@@ -66,6 +75,103 @@ function send(channel: string, payload: unknown): void {
   }
 }
 
+function buildApplicationMenu(): void {
+  const template: MenuItemConstructorOptions[] = []
+
+  if (process.platform === 'darwin') {
+    template.push({ role: 'appMenu' })
+  }
+
+  const fileSubmenu: MenuItemConstructorOptions[] = [
+    {
+      label: 'New Conversation',
+      accelerator: 'CmdOrCtrl+N',
+      click: () => send('braid:event', { type: 'new-conversation' }),
+    },
+    { type: 'separator' },
+    process.platform === 'darwin' ? { role: 'close' } : { role: 'quit' },
+  ]
+
+  template.push(
+    { label: 'File', submenu: fileSubmenu },
+    { role: 'editMenu' },
+    { role: 'viewMenu' },
+    { role: 'windowMenu' },
+    {
+      label: 'Help',
+      submenu: [
+        {
+          label: 'Braid on GitHub',
+          click: () => {
+            void shell.openExternal('https://github.com/RopeHuo/braid')
+          },
+        },
+      ],
+    },
+  )
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
+async function showConversationMenu(
+  conversations: ConversationManager,
+  conversationId: string,
+): Promise<void> {
+  if (!mainWindow) return
+
+  const view = await conversations.getConversation(conversationId)
+  const { title, workspace } = view.conversation
+
+  const menu = Menu.buildFromTemplate([
+    {
+      label: 'Open',
+      click: () =>
+        send('braid:event', {
+          type: 'open-conversation',
+          conversationId,
+        }),
+    },
+    { type: 'separator' },
+    {
+      label: 'Reveal Workspace in Finder',
+      click: () => {
+        void shell.openPath(workspace)
+      },
+    },
+    { type: 'separator' },
+    {
+      label: 'Delete Conversation…',
+      click: () => {
+        void deleteConversationWithConfirm(conversations, conversationId, title)
+      },
+    },
+  ])
+
+  menu.popup({ window: mainWindow })
+}
+
+async function deleteConversationWithConfirm(
+  conversations: ConversationManager,
+  conversationId: string,
+  title: string,
+): Promise<void> {
+  if (!mainWindow) return
+
+  const result = await dialog.showMessageBox(mainWindow, {
+    type: 'warning',
+    buttons: ['Cancel', 'Delete'],
+    defaultId: 0,
+    cancelId: 0,
+    message: `Delete “${title}”?`,
+    detail: 'The local transcript will be removed. This cannot be undone.',
+    noLink: true,
+  })
+
+  if (result.response === 1) {
+    await conversations.deleteConversation(conversationId)
+  }
+}
+
 function registerIpc(conversations: ConversationManager): void {
   ipcMain.handle('braid:bootstrap', () => ({
     home: app.getPath('home'),
@@ -109,8 +215,8 @@ function registerIpc(conversations: ConversationManager): void {
     },
   )
 
-  ipcMain.handle('braid:delete-conversation', (_event, conversationId: unknown) => {
-    return conversations.deleteConversation(requireId(conversationId))
+  ipcMain.handle('braid:conversation-menu', (_event, conversationId: unknown) => {
+    return showConversationMenu(conversations, requireId(conversationId))
   })
 
   ipcMain.handle('braid:connect-agent', (_event, request: ConnectAgentRequest) => {
@@ -192,6 +298,14 @@ function requireId(value: unknown): string {
 
 app.setName('Braid')
 
+app.setAboutPanelOptions({
+  applicationName: 'Braid',
+  applicationVersion: app.getVersion(),
+  version: app.getVersion(),
+  copyright: 'MIT © RopeHuo',
+  credits: 'One surface for all your coding agents.',
+})
+
 app
   .whenReady()
   .then(async () => {
@@ -215,6 +329,7 @@ app
       }
     })
 
+    buildApplicationMenu()
     registerIpc(conversations)
     createWindow()
 

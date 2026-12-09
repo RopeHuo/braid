@@ -1,23 +1,24 @@
 import { useMemo, type JSX } from 'react'
 import type { ConversationSummary } from '../../../shared/types'
 import { relativeTime } from '../lib/time'
+import { Mark } from './Mark'
 
 type SidebarProps = {
   conversations: ConversationSummary[]
   activeId: string | null
   runningIds: Set<string>
+  platform: string
   onOpen: (id: string) => void
   onNew: () => void
-  onDelete: (id: string) => void
 }
 
 export function Sidebar({
   conversations,
   activeId,
   runningIds,
+  platform,
   onOpen,
   onNew,
-  onDelete,
 }: SidebarProps): JSX.Element {
   const groups = useMemo(() => {
     const map = new Map<string, ConversationSummary[]>()
@@ -35,13 +36,17 @@ export function Sidebar({
 
   return (
     <aside className="flex w-[248px] shrink-0 flex-col border-r border-line/70 bg-rail">
-      <div className="flex items-center justify-between px-3 py-3">
-        <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-dim">
-          Conversations
+      <div
+        className="drag-region flex h-[52px] shrink-0 items-center gap-2 border-b border-line/60 pr-2.5"
+        style={{ paddingLeft: platform === 'darwin' ? 92 : 16 }}
+      >
+        <Mark className="shrink-0 text-paper" size={18} />
+        <span className="font-mono text-[12px] font-semibold tracking-[-0.02em] text-paper">
+          braid
         </span>
         <button
           aria-label="New conversation"
-          className="flex h-6 w-6 items-center justify-center border border-line font-mono text-[13px] text-muted transition-colors hover:border-line-strong hover:text-paper"
+          className="no-drag ml-auto flex h-6 w-6 items-center justify-center rounded-md border border-line font-mono text-[13px] text-muted transition-colors hover:border-line-strong hover:text-paper"
           onClick={onNew}
           title="New conversation"
           type="button"
@@ -50,7 +55,7 @@ export function Sidebar({
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-3">
         {groups.length === 0 ? (
           <p className="px-2.5 py-3 text-[12px] leading-5 text-dim">
             No conversations yet.
@@ -70,12 +75,18 @@ export function Sidebar({
                 const running = runningIds.has(conversation.id)
                 return (
                   <div
-                    className={`group relative mb-0.5 ${
+                    className={`mb-0.5 rounded-lg transition-colors ${
                       activeId === conversation.id
                         ? 'bg-panel'
                         : 'hover:bg-panel/50'
                     }`}
                     key={conversation.id}
+                    onContextMenu={(event) => {
+                      event.preventDefault()
+                      void window.braid
+                        .showConversationMenu(conversation.id)
+                        .catch(() => undefined)
+                    }}
                   >
                     <button
                       className="w-full px-2.5 py-2 text-left"
@@ -98,15 +109,6 @@ export function Sidebar({
                           {relativeTime(conversation.updatedAt)}
                         </div>
                       ) : null}
-                    </button>
-                    <button
-                      aria-label={`Delete ${conversation.title}`}
-                      className="absolute right-1 top-1 hidden px-1.5 py-0.5 font-mono text-[11px] text-dim transition-colors hover:text-danger group-hover:block"
-                      onClick={() => onDelete(conversation.id)}
-                      title="Delete conversation"
-                      type="button"
-                    >
-                      ×
                     </button>
                   </div>
                 )

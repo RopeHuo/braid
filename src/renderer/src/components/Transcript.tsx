@@ -4,7 +4,6 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Entry } from '../../../shared/transcript'
 import type { TurnView } from '../state/conversation'
-import { Mark } from './Mark'
 
 type TranscriptProps = {
   agentName: string
@@ -27,7 +26,6 @@ export function Transcript({
   if (turns.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-start justify-center py-16">
-        <Mark className="mb-8 text-line-strong" size={34} />
         <h2 className="mb-8 text-[24px] font-semibold tracking-[-0.025em] text-paper">
           Ask {agentName} anything.
         </h2>
@@ -90,7 +88,7 @@ function TurnBlock({
           <summary className="cursor-pointer font-mono text-[9.5px] uppercase tracking-[0.16em] text-dim transition-colors hover:text-muted">
             Handoff · {turn.agentTitle}
           </summary>
-          <pre className="mt-2 max-h-72 overflow-auto border border-line/70 bg-panel/50 p-3 font-mono text-[10.5px] leading-5 whitespace-pre-wrap text-muted">
+          <pre className="mt-2 max-h-72 overflow-auto rounded-lg border border-line/70 bg-panel/50 p-3 font-mono text-[10.5px] leading-5 whitespace-pre-wrap text-muted">
             {turn.handoff}
           </pre>
         </details>
@@ -310,7 +308,7 @@ function Tool({
           <summary className="cursor-pointer font-mono text-[10px] uppercase tracking-[0.12em] text-dim transition-colors hover:text-muted">
             Output
           </summary>
-          <pre className="mt-2 max-h-64 overflow-auto border border-line/70 bg-panel/60 p-3 font-mono text-[11px] leading-5 whitespace-pre-wrap text-muted">
+          <pre className="mt-2 max-h-64 overflow-auto rounded-lg border border-line/70 bg-panel/60 p-3 font-mono text-[11px] leading-5 whitespace-pre-wrap text-muted">
             {output}
           </pre>
         </details>

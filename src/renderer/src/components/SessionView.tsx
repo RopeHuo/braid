@@ -113,7 +113,7 @@ export function SessionView({
             {selectedRuntime?.error ?? 'The transcript is preserved.'}
           </span>
           <button
-            className="border border-line px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-muted transition-colors hover:border-line-strong hover:text-paper"
+            className="rounded-md border border-line px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-muted transition-colors hover:border-line-strong hover:text-paper"
             onClick={onReconnect}
             type="button"
           >

@@ -10,7 +10,7 @@ import type {
 import { SessionView, type HandoffState } from './components/SessionView'
 import { Sidebar } from './components/Sidebar'
 import { StartScreen } from './components/StartScreen'
-import { TitleBar } from './components/TitleBar'
+import { TopBar } from './components/TopBar'
 import {
   conversationReducer,
   initialConversationState,
@@ -103,6 +103,14 @@ export default function App(): JSX.Element {
   useEffect(() => {
     const unsubscribe = window.braid.onEvent((event) => {
       switch (event.type) {
+        case 'new-conversation':
+          startNew()
+          break
+
+        case 'open-conversation':
+          void openConversation(event.conversationId)
+          break
+
         case 'conversation-updated':
           setSummaries((current) => upsertSummary(current, event.summary))
           setView((current) => {
@@ -357,15 +365,6 @@ export default function App(): JSX.Element {
     }
   }
 
-  function remove(id: string): void {
-    if (!window.confirm('Delete this conversation and its local transcript?')) {
-      return
-    }
-    window.braid.deleteConversation(id).catch((error) => {
-      setComposerError(errorMessage(error))
-    })
-  }
-
   function selectAgent(agentId: string): void {
     if (state.running || sending || !activeId) return
     setSelectedAgentId(agentId)
@@ -504,28 +503,25 @@ export default function App(): JSX.Element {
     view?.runtimes.find((runtime) => runtime.agentId === selectedAgentId) ?? null
 
   return (
-    <div className="flex h-full flex-col bg-ink text-paper">
-      <TitleBar
+    <div className="flex h-full bg-ink text-paper">
+      <Sidebar
+        activeId={activeId}
+        conversations={summaries}
+        onNew={startNew}
+        onOpen={(id) => void openConversation(id)}
         platform={bootstrap?.platform ?? 'darwin'}
-        title={view?.conversation.title ?? null}
+        runningIds={runningIds}
       />
 
-      <div className="flex min-h-0 flex-1">
-        <Sidebar
-          activeId={activeId}
-          conversations={summaries}
-          onDelete={remove}
-          onNew={startNew}
-          onOpen={(id) => void openConversation(id)}
-          runningIds={runningIds}
-        />
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <TopBar title={view?.conversation.title ?? null} />
 
         {!ready ? (
-          <main className="flex min-h-0 flex-1 items-center justify-center px-8">
+          <div className="flex min-h-0 flex-1 items-center justify-center px-8">
             <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-dim">
               Loading conversations…
             </p>
-          </main>
+          </div>
         ) : showStart || !view ? (
           <StartScreen
             command={command}
@@ -567,7 +563,7 @@ export default function App(): JSX.Element {
             state={state}
           />
         )}
-      </div>
+      </main>
     </div>
   )
 }

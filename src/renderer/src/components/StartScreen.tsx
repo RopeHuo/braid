@@ -1,5 +1,4 @@
 import { useState, type FormEvent, type JSX } from 'react'
-import { Mark } from './Mark'
 
 type StartScreenProps = {
   command: string
@@ -32,8 +31,6 @@ export function StartScreen({
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="mx-auto flex w-full max-w-[620px] flex-1 flex-col justify-center px-8 pb-24 pt-16">
-        <Mark className="mb-10 text-paper" size={40} />
-
         <h1 className="text-[34px] font-semibold leading-[1.08] tracking-[-0.035em] text-paper">
           One history.
           <br />
@@ -51,7 +48,7 @@ export function StartScreen({
             <div className="flex gap-2">
               <input
                 autoComplete="off"
-                className="min-w-0 flex-1 border border-line bg-transparent px-3.5 py-3 font-mono text-[12.5px] text-paper outline-none transition-colors placeholder:text-dim/60 focus:border-line-strong"
+                className="min-w-0 flex-1 rounded-lg border border-line bg-transparent px-3.5 py-3 font-mono text-[12.5px] text-paper outline-none transition-colors placeholder:text-dim/60 focus:border-line-strong"
                 id="workspace"
                 onChange={(event) => onCwdChange(event.target.value)}
                 placeholder="/absolute/path/to/a/project"
@@ -59,7 +56,7 @@ export function StartScreen({
                 value={cwd}
               />
               <button
-                className="border border-line px-4 font-mono text-[11px] uppercase tracking-[0.1em] text-muted transition-colors hover:border-line-strong hover:text-paper"
+                className="rounded-lg border border-line px-4 font-mono text-[11px] uppercase tracking-[0.1em] text-muted transition-colors hover:border-line-strong hover:text-paper"
                 onClick={onBrowse}
                 type="button"
               >
@@ -87,7 +84,7 @@ export function StartScreen({
             {showAdvanced ? (
               <input
                 autoComplete="off"
-                className="w-full border border-line bg-transparent px-3.5 py-3 font-mono text-[12.5px] text-paper outline-none transition-colors placeholder:text-dim/60 focus:border-line-strong"
+                className="w-full rounded-lg border border-line bg-transparent px-3.5 py-3 font-mono text-[12.5px] text-paper outline-none transition-colors placeholder:text-dim/60 focus:border-line-strong"
                 id="agent"
                 onChange={(event) => onCommandChange(event.target.value)}
                 placeholder="opencode acp"
@@ -95,7 +92,7 @@ export function StartScreen({
                 value={command}
               />
             ) : (
-              <div className="border border-line px-3.5 py-3">
+              <div className="rounded-lg border border-line px-3.5 py-3">
                 <span className="block truncate font-mono text-[12.5px] text-paper">
                   {command}
                 </span>
@@ -110,7 +107,7 @@ export function StartScreen({
           ) : null}
 
           <button
-            className="group flex w-full items-center justify-between bg-ember px-5 py-3.5 text-left text-[13px] font-semibold text-on-ember transition-colors hover:bg-ember-hover disabled:cursor-wait disabled:opacity-60"
+            className="group flex w-full items-center justify-between rounded-xl bg-ember px-5 py-3.5 text-left text-[13px] font-semibold text-on-ember transition-colors hover:bg-ember-hover disabled:cursor-wait disabled:opacity-60"
             disabled={creating || !cwd.trim() || !command.trim()}
             type="submit"
           >

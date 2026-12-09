@@ -39,8 +39,8 @@ const api: BraidApi = {
       'braid:create-conversation',
       request,
     ) as Promise<CreateConversationResult>,
-  deleteConversation: (conversationId: string) =>
-    ipcRenderer.invoke('braid:delete-conversation', conversationId) as Promise<void>,
+  showConversationMenu: (conversationId: string) =>
+    ipcRenderer.invoke('braid:conversation-menu', conversationId) as Promise<void>,
 
   connectAgent: (request: ConnectAgentRequest) =>
     ipcRenderer.invoke('braid:connect-agent', request) as Promise<ConnectAgentResult>,

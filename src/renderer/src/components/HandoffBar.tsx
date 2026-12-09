@@ -49,7 +49,7 @@ export function HandoffBar({
       {open ? (
         <div className="px-3 pb-3">
           <textarea
-            className="h-40 w-full resize-y border border-line bg-ink/60 p-2.5 font-mono text-[11px] leading-5 text-muted outline-none focus:border-line-strong"
+            className="h-40 w-full resize-y rounded-lg border border-line bg-ink/60 p-2.5 font-mono text-[11px] leading-5 text-muted outline-none focus:border-line-strong"
             disabled={locked}
             onChange={(event) => onChange(event.target.value)}
             spellCheck={false}

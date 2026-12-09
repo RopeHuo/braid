@@ -177,6 +177,8 @@ export type TurnFinished = {
 }
 
 export type BraidEvent =
+  | { type: 'new-conversation' }
+  | { type: 'open-conversation'; conversationId: string }
   | { type: 'conversation-updated'; summary: ConversationSummary }
   | { type: 'conversation-deleted'; conversationId: string }
   | { type: 'turn-started'; conversationId: string; turn: StoredTurn }
@@ -244,7 +246,7 @@ export type BraidApi = {
   createConversation: (
     request: CreateConversationRequest,
   ) => Promise<CreateConversationResult>
-  deleteConversation: (conversationId: string) => Promise<void>
+  showConversationMenu: (conversationId: string) => Promise<void>
 
   connectAgent: (request: ConnectAgentRequest) => Promise<ConnectAgentResult>
   previewHandoff: (request: PreviewHandoffRequest) => Promise<string | null>

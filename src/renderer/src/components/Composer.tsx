@@ -44,7 +44,7 @@ export function Composer({
   }
 
   return (
-    <div className="border border-line bg-panel/40 transition-colors focus-within:border-line-strong">
+    <div className="rounded-xl border border-line bg-panel/40 transition-colors focus-within:border-line-strong">
       {header ? (
         <div className="flex min-h-[30px] items-center gap-2 border-b border-line/60 px-2 py-1">
           {header}
@@ -69,7 +69,7 @@ export function Composer({
         />
         {running ? (
           <button
-            className="mb-1 shrink-0 border border-ember/50 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ember transition-colors hover:border-ember hover:bg-ember/10 disabled:cursor-wait disabled:opacity-60"
+            className="mb-1 shrink-0 rounded-md border border-ember/50 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ember transition-colors hover:border-ember hover:bg-ember/10 disabled:cursor-wait disabled:opacity-60"
             disabled={cancelling}
             onClick={onCancel}
             type="button"
@@ -78,7 +78,7 @@ export function Composer({
           </button>
         ) : (
           <button
-            className="mb-1 shrink-0 bg-paper px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink transition-colors hover:bg-paper-bright disabled:cursor-not-allowed disabled:bg-line disabled:text-dim"
+            className="mb-1 shrink-0 rounded-md bg-paper px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink transition-colors hover:bg-paper-bright disabled:cursor-not-allowed disabled:bg-line disabled:text-dim"
             disabled={!canSend}
             onClick={onSend}
             type="button"

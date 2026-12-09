@@ -21,7 +21,7 @@ export function PermissionBar({
   )
 
   return (
-    <section className="mb-3 border border-ember/40 bg-ember/[0.055]">
+    <section className="mb-3 overflow-hidden rounded-xl border border-ember/40 bg-ember/[0.055]">
       <div className="flex items-baseline justify-between gap-4 border-b border-ember/20 px-4 py-2">
         <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-ember">
           Permission required
@@ -40,8 +40,8 @@ export function PermissionBar({
               <button
                 className={
                   allow
-                    ? 'border border-ember/60 bg-ember px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-on-ember transition-colors hover:bg-ember-hover'
-                    : 'border border-line px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-muted transition-colors hover:border-line-strong hover:text-paper'
+                    ? 'rounded-md border border-ember/60 bg-ember px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-on-ember transition-colors hover:bg-ember-hover'
+                    : 'rounded-md border border-line px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-muted transition-colors hover:border-line-strong hover:text-paper'
                 }
                 key={option.optionId}
                 onClick={() => onDecide(request.requestId, option.optionId)}

@@ -30,6 +30,8 @@ be an IDE. It gives the agent a window, a transcript, and a human to ask.
 - **An ACP client.** Braid launches the agent, negotiates capabilities, sends
   prompts, consumes `session/update` events, and answers
   `session/request_permission`.
+- **Mac-native where it matters.** System appearance, native menus, context
+  menus, and confirmation sheets, while the Strand surface stays Braid's own.
 - **Local by default.** The agent runs on your machine. Nothing is proxied
   through a server.
 
