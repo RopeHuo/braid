@@ -7,7 +7,9 @@ Braid is an open-source desktop app for coding agents. It speaks the
 agent can run inside one native window: streaming text, tool calls, plans,
 permission prompts, and session history.
 
-> **Status: 0.0.1 — scaffolding.** The repository is being set up. Nothing runs yet.
+> **Status: 0.0.1 — first light.** One window, one agent, one session.
+> Connect over ACP, send a prompt, watch the stream, cancel a turn, and answer
+> permission requests. Packaging and session history come later.
 
 ## Why
 
@@ -58,6 +60,9 @@ Braid (Electron)                          Agent
 long-lived request rather than a call with a timeout. That shape is what the
 event-driven store is built around.
 
+Braid advertises no `fs` or `terminal` client capabilities in 0.0.1. The agent
+uses its own local tools; the wire carries the turn, not the machine.
+
 ## Design
 
 Two rules, borrowed from the RopeHuo / Strand design language:
@@ -69,34 +74,47 @@ Two rules, borrowed from the RopeHuo / Strand design language:
 
 | Layer | Choice |
 | --- | --- |
-| Shell | Electron |
-| Build | electron-vite |
-| UI | React 19 + TypeScript |
+| Shell | Electron 45 |
+| Build | electron-vite 6 + Vite 8 |
+| UI | React 19 + TypeScript 7 |
 | Styling | Tailwind CSS v4 |
-| State | Zustand (event reducer) |
-| Transport | ACP — JSON-RPC 2.0 over stdio |
-
-Exact versions are pinned when the 0.0.1 shell lands.
+| State | `useReducer` over the ACP event stream |
+| Transport | ACP v1 — JSON-RPC 2.0 over stdio |
+| Protocol | `@agentclientprotocol/sdk` |
+| Markdown | react-markdown + GFM |
 
 ## Roadmap
 
 | Version | Scope |
 | --- | --- |
-| 0.0.1 | One window, one agent, one session. Send, stream, cancel. |
-| 0.1 | Multiple sessions, history, workspace picker. |
-| 0.2 | Permission prompts, tool call rendering, plans, usage. |
+| 0.0.1 | One window, one agent, one session. Send, stream, cancel, permission prompts. |
+| 0.1 | Multiple sessions, session list and resume, better history. |
+| 0.2 | Rich tool rendering, plans, usage, auth flows, code highlighting. |
 | v1 | Packaged builds, auto-update, multiple agents. |
 
 ## Development
 
-Not runnable yet. When the 0.0.1 shell lands:
+Requirements: Node 22+, pnpm 9+, and an ACP-compatible agent installed on the
+machine. Braid launches the command you type on the start screen; this build
+was tested with OpenCode:
+
+```bash
+opencode acp
+```
+
+The agent must already be authenticated. Braid does not run its own auth flow
+yet, and it does not proxy model traffic.
 
 ```bash
 pnpm install
-pnpm dev
+pnpm dev          # dev server + Electron
+pnpm typecheck    # main, preload, renderer
+pnpm build        # typecheck + production bundles in out/
+pnpm start        # preview the production build
 ```
 
-Requirements: Node 22+, pnpm 9+.
+The start screen remembers the last workspace and agent command locally. A
+session lives only as long as the window; there is no persistence yet.
 
 ## License
 

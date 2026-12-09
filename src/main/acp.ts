@@ -1,0 +1,376 @@
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { isAbsolute, join } from 'node:path'
+import { Readable, Writable } from 'node:stream'
+import {
+  client as createClientApp,
+  ndJsonStream,
+  PROTOCOL_VERSION,
+  type ClientConnection,
+  type InitializeResponse,
+  type NewSessionResponse,
+  type RequestPermissionRequest,
+  type RequestPermissionResponse,
+} from '@agentclientprotocol/sdk'
+import type {
+  AgentExit,
+  ConnectRequest,
+  ConnectResult,
+  PermissionDecision,
+  PermissionPrompt,
+  PromptResult,
+  SessionEvent,
+} from '../shared/types'
+
+type AcpHandlers = {
+  onUpdate: (event: SessionEvent) => void
+  onPermission: (request: PermissionPrompt) => void
+  onPermissionResolved: (requestId: string) => void
+  onExit: (event: AgentExit) => void
+  onLog: (line: string) => void
+}
+
+type PendingPermission = PermissionPrompt & {
+  resolve: (response: RequestPermissionResponse) => void
+}
+
+type ClientInfo = {
+  name: string
+  title: string
+  version: string
+}
+
+const PATH_ADDITIONS = [
+  '/opt/homebrew/bin',
+  '/usr/local/bin',
+  join(homedir(), '.local', 'bin'),
+  join(homedir(), '.bun', 'bin'),
+  join(homedir(), '.cargo', 'bin'),
+]
+
+export class AcpSession {
+  private child: ChildProcessWithoutNullStreams | null = null
+  private connection: ClientConnection | null = null
+  private sessionId: string | null = null
+  private handlers: AcpHandlers | null = null
+  private permissions = new Map<string, PendingPermission>()
+  private permissionSequence = 0
+  private stderrTail: string[] = []
+  private running = false
+  private connecting = false
+  private disposed = false
+
+  constructor(private readonly clientInfo: ClientInfo) {}
+
+  async connect(request: ConnectRequest, handlers: AcpHandlers): Promise<ConnectResult> {
+    if (this.connection || this.connecting) {
+      throw new Error('An agent is already connected.')
+    }
+    this.connecting = true
+    this.stderrTail = []
+
+    try {
+      const cwd = request.cwd.trim()
+      if (!isAbsolute(cwd)) {
+        throw new Error('Workspace must be an absolute path.')
+      }
+      try {
+        if (!statSync(cwd).isDirectory()) {
+          throw new Error('Workspace is not a directory.')
+        }
+      } catch {
+        throw new Error(`Workspace does not exist: ${cwd}`)
+      }
+
+      const { command, args } = parseCommandInput(request.command)
+      this.handlers = handlers
+      this.disposed = false
+
+      const child = spawn(command, args, {
+        cwd,
+        env: agentEnvironment(),
+        stdio: ['pipe', 'pipe', 'pipe'],
+      })
+      this.child = child
+
+      await new Promise<void>((resolve, reject) => {
+        child.once('spawn', resolve)
+        child.once('error', (error) => {
+          reject(new Error(`Could not start "${command}": ${error.message}`))
+        })
+      })
+
+      child.stderr.setEncoding('utf8')
+      child.stderr.on('data', (chunk: string) => {
+        for (const line of chunk.split('\n')) {
+          if (!line.trim()) continue
+          this.stderrTail.push(line)
+          if (this.stderrTail.length > 40) this.stderrTail.shift()
+          handlers.onLog(line)
+        }
+      })
+
+      child.once('exit', (code, signal) => {
+        if (this.disposed) return
+        this.connection = null
+        this.sessionId = null
+        this.cancelPermissions()
+        handlers.onExit({ code, signal })
+      })
+
+      try {
+        const stream = ndJsonStream(
+          Writable.toWeb(child.stdin) as WritableStream<Uint8Array>,
+          Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>,
+        )
+
+        const app = createClientApp({ name: 'braid' })
+          .onNotification('session/update', ({ params }) => {
+            this.handlers?.onUpdate({
+              sessionId: params.sessionId,
+              update: params.update,
+            })
+          })
+          .onRequest('session/request_permission', ({ params }) => {
+            return this.requestPermission(params)
+          })
+
+        const connection = app.connect(stream)
+        this.connection = connection
+
+        const initialized: InitializeResponse = await connection.agent.request('initialize', {
+          protocolVersion: PROTOCOL_VERSION,
+          clientCapabilities: {
+            fs: {
+              readTextFile: false,
+              writeTextFile: false,
+            },
+            terminal: false,
+          },
+          clientInfo: this.clientInfo,
+        })
+
+        if (initialized.protocolVersion !== PROTOCOL_VERSION) {
+          throw new Error(
+            `Agent speaks ACP v${initialized.protocolVersion}; Braid speaks v${PROTOCOL_VERSION}.`,
+          )
+        }
+
+        const session: NewSessionResponse = await connection.agent.request('session/new', {
+          cwd,
+          mcpServers: [],
+        })
+
+        this.sessionId = session.sessionId
+
+        return {
+          sessionId: session.sessionId,
+          cwd,
+          protocolVersion: initialized.protocolVersion,
+          agent: describeAgent(initialized),
+        }
+      } catch (error) {
+        const message = errorMessage(error)
+        const logs = this.stderrTail.slice(-6).join('\n')
+        this.dispose()
+        throw new Error(logs ? `${message}\n\n${logs}` : message)
+      }
+    } finally {
+      this.connecting = false
+    }
+  }
+
+  async prompt(text: string): Promise<PromptResult> {
+    const connection = this.connection
+    const sessionId = this.sessionId
+    if (!connection || !sessionId) {
+      throw new Error('No agent session is connected.')
+    }
+    if (this.running) {
+      throw new Error('A turn is already running.')
+    }
+
+    this.running = true
+    try {
+      const response = await connection.agent.request('session/prompt', {
+        sessionId,
+        prompt: [{ type: 'text', text }],
+      })
+      return { stopReason: response.stopReason }
+    } finally {
+      this.running = false
+      this.cancelPermissions()
+    }
+  }
+
+  async cancel(): Promise<void> {
+    this.cancelPermissions()
+    if (this.connection && this.sessionId) {
+      await this.connection.agent.notify('session/cancel', {
+        sessionId: this.sessionId,
+      })
+    }
+  }
+
+  respondPermission(decision: PermissionDecision): void {
+    const pending = this.permissions.get(decision.requestId)
+    if (!pending) return
+
+    this.permissions.delete(decision.requestId)
+    this.handlers?.onPermissionResolved(decision.requestId)
+    pending.resolve(
+      decision.optionId
+        ? { outcome: { outcome: 'selected', optionId: decision.optionId } }
+        : { outcome: { outcome: 'cancelled' } },
+    )
+  }
+
+  async disconnect(): Promise<void> {
+    this.dispose()
+  }
+
+  private requestPermission(params: RequestPermissionRequest): Promise<RequestPermissionResponse> {
+    if (this.disposed) {
+      return Promise.resolve({ outcome: { outcome: 'cancelled' } })
+    }
+
+    return new Promise((resolve) => {
+      const requestId = `permission-${++this.permissionSequence}`
+      const request: PendingPermission = {
+        requestId,
+        sessionId: params.sessionId,
+        toolCall: params.toolCall,
+        options: params.options,
+        resolve,
+      }
+      this.permissions.set(requestId, request)
+      this.handlers?.onPermission(stripResolver(request))
+    })
+  }
+
+  private cancelPermissions(): void {
+    for (const [requestId, pending] of this.permissions) {
+      this.permissions.delete(requestId)
+      this.handlers?.onPermissionResolved(requestId)
+      pending.resolve({ outcome: { outcome: 'cancelled' } })
+    }
+  }
+
+  private dispose(): void {
+    this.disposed = true
+    this.connection = null
+    this.sessionId = null
+    this.cancelPermissions()
+
+    const child = this.child
+    this.child = null
+    if (!child) return
+
+    child.stdin.end()
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGTERM')
+      const timer = setTimeout(() => {
+        if (child.exitCode === null && child.signalCode === null) {
+          child.kill('SIGKILL')
+        }
+      }, 2000)
+      timer.unref()
+    }
+  }
+}
+
+function stripResolver(request: PendingPermission): PermissionPrompt {
+  return {
+    requestId: request.requestId,
+    sessionId: request.sessionId,
+    toolCall: request.toolCall,
+    options: request.options,
+  }
+}
+
+function describeAgent(initialized: InitializeResponse): ConnectResult['agent'] {
+  const info = initialized.agentInfo
+  return {
+    name: info?.name ?? 'agent',
+    title: info?.title ?? info?.name ?? 'Agent',
+    version: info?.version ?? 'unknown',
+  }
+}
+
+function agentEnvironment(): NodeJS.ProcessEnv {
+  const path = [process.env.PATH, ...PATH_ADDITIONS].filter(Boolean).join(':')
+  return { ...process.env, PATH: path }
+}
+
+export function parseCommandInput(input: string): { command: string; args: string[] } {
+  const tokens: string[] = []
+  let current = ''
+  let quote: '"' | "'" | null = null
+  let escaped = false
+  let started = false
+
+  for (const char of input.trim()) {
+    if (escaped) {
+      current += char
+      started = true
+      escaped = false
+      continue
+    }
+    if (char === '\\' && quote !== "'") {
+      escaped = true
+      continue
+    }
+    if (quote) {
+      if (char === quote) {
+        quote = null
+      } else {
+        current += char
+      }
+      started = true
+      continue
+    }
+    if (char === '"' || char === "'") {
+      quote = char
+      started = true
+      continue
+    }
+    if (/\s/.test(char)) {
+      if (started) {
+        tokens.push(current)
+        current = ''
+        started = false
+      }
+      continue
+    }
+    current += char
+    started = true
+  }
+
+  if (escaped || quote) {
+    throw new Error('Agent command has an unterminated quote or escape.')
+  }
+  if (started) tokens.push(current)
+  if (tokens.length === 0) {
+    throw new Error('Agent command is empty.')
+  }
+
+  const [rawCommand, ...args] = tokens
+  return { command: expandHome(rawCommand!), args }
+}
+
+function expandHome(path: string): string {
+  if (path === '~') return homedir()
+  if (path.startsWith('~/')) return join(homedir(), path.slice(2))
+  return path
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message
+  if (typeof error === 'string') return error
+  try {
+    return JSON.stringify(error)
+  } catch {
+    return 'Unknown error'
+  }
+}
