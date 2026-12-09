@@ -24,6 +24,8 @@ be an IDE. It gives the agent a window, a transcript, and a human to ask.
 
 - **A GUI for coding agents.** Conversation, tool calls, plans, and permissions
   rendered as interface, not as text.
+- **One conversation, any agent.** Switch executors between turns; the transcript
+  and task context stay in one place.
 - **An ACP client.** Braid launches the agent, negotiates capabilities, sends
   prompts, consumes `session/update` events, and answers
   `session/request_permission`.
@@ -88,7 +90,7 @@ Two rules, borrowed from the RopeHuo / Strand design language:
 | Version | Scope |
 | --- | --- |
 | 0.0.1 | One window, one agent, one session. Send, stream, cancel, permission prompts. |
-| 0.1 | Multiple sessions, session list and resume, better history. |
+| 0.1 | Conversations with multiple agents, local history, handoff on agent switch. |
 | 0.2 | Rich tool rendering, plans, usage, auth flows, code highlighting. |
 | v1 | Packaged builds, auto-update, multiple agents. |
 
@@ -125,6 +127,8 @@ are not requirements.
 
 See [docs/compatibility.md](docs/compatibility.md) for the current matrix,
 profile levels, the probe workflow, and the agent onboarding checklist.
+See [docs/conversation-model.md](docs/conversation-model.md) for the
+conversation/agent runtime model.
 
 ## License
 
