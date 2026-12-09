@@ -46,20 +46,25 @@ and staples the ticket. Verify with:
 ```bash
 codesign --verify --deep --strict --verbose=2 dist/mac-arm64/Braid.app
 spctl -a -vv dist/mac-arm64/Braid.app
-xcrun stapler validate dist/Braid-0.1.0-arm64.dmg
+xcrun stapler validate dist/Braid-0.1.1-arm64.dmg
 ```
 
 ## Upload
 
 ```bash
-gh release upload v0.1.0 \
-  dist/Braid-0.1.0-arm64.dmg \
-  dist/Braid-0.1.0-arm64.zip \
-  --clobber
+VERSION=0.1.1
+
+gh release create "v$VERSION" \
+  "dist/Braid-$VERSION-arm64.dmg" \
+  "dist/Braid-$VERSION-arm64.zip" \
+  --title "v$VERSION" \
+  --notes-file "release-notes/v$VERSION.md" \
+  --latest
 ```
 
-Attach the matching `.blockmap` files only when an auto-update feed is in use.
-0.1 has no auto-update.
+Never replace assets under an existing tag. Any change to the binaries gets a new
+patch version so a tag always maps to one build. Attach the matching `.blockmap`
+files only when an auto-update feed is in use. 0.1 has no auto-update.
 
 ## Unsigned test builds
 
