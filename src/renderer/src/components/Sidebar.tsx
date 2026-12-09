@@ -34,7 +34,7 @@ export function Sidebar({
   }, [conversations])
 
   return (
-    <aside className="flex w-[248px] shrink-0 flex-col border-r border-line/70 bg-[#141210]">
+    <aside className="flex w-[248px] shrink-0 flex-col border-r border-line/70 bg-rail">
       <div className="flex items-center justify-between px-3 py-3">
         <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-dim">
           Conversations

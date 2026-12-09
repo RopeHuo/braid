@@ -137,7 +137,7 @@ export function SessionView({
         </div>
       </div>
 
-      <footer className="shrink-0 border-t border-line/70 bg-[#151310]">
+      <footer className="shrink-0 border-t border-line/70 bg-footer">
         <div className="mx-auto w-full max-w-[780px] px-7 pt-3.5 pb-2.5">
           {permission ? (
             <PermissionBar

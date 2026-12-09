@@ -78,6 +78,9 @@ Two rules, borrowed from the RopeHuo / Strand design language:
 - **Load first, glow later.** Structure before decoration.
 - **One fire point per screen.** Exactly one thing should draw the eye.
 
+Light and dark are both first-class. Braid follows the system appearance and
+switches live when the OS theme changes.
+
 ## Stack
 
 | Layer | Choice |

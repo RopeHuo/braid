@@ -78,7 +78,7 @@ export function Composer({
           </button>
         ) : (
           <button
-            className="mb-1 shrink-0 bg-paper px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink transition-colors hover:bg-white disabled:cursor-not-allowed disabled:bg-line disabled:text-dim"
+            className="mb-1 shrink-0 bg-paper px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink transition-colors hover:bg-paper-bright disabled:cursor-not-allowed disabled:bg-line disabled:text-dim"
             disabled={!canSend}
             onClick={onSend}
             type="button"

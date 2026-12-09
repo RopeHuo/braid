@@ -94,7 +94,7 @@ export function AgentModelControl({
               className="fixed inset-0 z-20"
               onClick={() => setMenu(null)}
             />
-            <div className="absolute bottom-full left-0 z-30 mb-2 w-[310px] border border-line bg-[#171512] shadow-2xl">
+            <div className="absolute bottom-full left-0 z-30 mb-2 w-[310px] border border-line bg-panel shadow-2xl">
               {inConversation.length > 0 ? (
                 <Section label="In this conversation">
                   {inConversation.map((agent) => (
@@ -213,7 +213,7 @@ export function AgentModelControl({
                   className="fixed inset-0 z-20"
                   onClick={() => setMenu(null)}
                 />
-                <div className="absolute bottom-full left-0 z-30 mb-2 max-h-[340px] w-[320px] overflow-y-auto border border-line bg-[#171512] shadow-2xl">
+                <div className="absolute bottom-full left-0 z-30 mb-2 max-h-[340px] w-[320px] overflow-y-auto border border-line bg-panel shadow-2xl">
                   {groupModels(runtime.models).map(([label, models]) => (
                     <Section key={label} label={label}>
                       {models.map((model) => (

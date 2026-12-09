@@ -110,7 +110,7 @@ export function StartScreen({
           ) : null}
 
           <button
-            className="group flex w-full items-center justify-between bg-ember px-5 py-3.5 text-left text-[13px] font-semibold text-ink transition-colors hover:bg-[#ff815d] disabled:cursor-wait disabled:opacity-60"
+            className="group flex w-full items-center justify-between bg-ember px-5 py-3.5 text-left text-[13px] font-semibold text-on-ember transition-colors hover:bg-ember-hover disabled:cursor-wait disabled:opacity-60"
             disabled={creating || !cwd.trim() || !command.trim()}
             type="submit"
           >

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { ConversationManager } from './conversations'
@@ -16,6 +16,10 @@ import type {
 let mainWindow: BrowserWindow | null = null
 let manager: ConversationManager | null = null
 
+function windowBackground(): string {
+  return nativeTheme.shouldUseDarkColors ? '#12110f' : '#f3efe6'
+}
+
 function createWindow(): void {
   const window = new BrowserWindow({
     width: 1120,
@@ -23,7 +27,7 @@ function createWindow(): void {
     minWidth: 760,
     minHeight: 540,
     show: false,
-    backgroundColor: '#12110f',
+    backgroundColor: windowBackground(),
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 18, y: 18 },
     webPreferences: {
@@ -203,6 +207,13 @@ app
     )
     await conversations.init()
     manager = conversations
+
+    nativeTheme.on('updated', () => {
+      const background = windowBackground()
+      for (const window of BrowserWindow.getAllWindows()) {
+        window.setBackgroundColor(background)
+      }
+    })
 
     registerIpc(conversations)
     createWindow()

@@ -40,7 +40,7 @@ export function PermissionBar({
               <button
                 className={
                   allow
-                    ? 'border border-ember/60 bg-ember px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-ink transition-colors hover:bg-[#ff815d]'
+                    ? 'border border-ember/60 bg-ember px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-on-ember transition-colors hover:bg-ember-hover'
                     : 'border border-line px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-muted transition-colors hover:border-line-strong hover:text-paper'
                 }
                 key={option.optionId}
