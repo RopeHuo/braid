@@ -1,0 +1,38 @@
+appId: com.ropehuo.braid
+productName: Braid
+copyright: Copyright © 2026 RopeHuo
+afterPack: scripts/after-pack.mjs
+directories:
+  output: dist
+  buildResources: packaging
+files:
+  - out/**/*
+  - node_modules/**/*
+  - package.json
+asar: true
+artifactName: Braid-${version}-${arch}.${ext}
+mac:
+  category: public.app-category.developer-tools
+  minimumSystemVersion: '12.0'
+  icon: packaging/icon.icns
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: packaging/entitlements.mac.plist
+  entitlementsInherit: packaging/entitlements.mac.plist
+  notarize: false
+  target:
+    - target: dmg
+      arch:
+        - arm64
+    - target: zip
+      arch:
+        - arm64
+dmg:
+  title: Braid ${version}
+  contents:
+    - x: 140
+      y: 200
+    - x: 400
+      y: 200
+      type: link
+      path: /Applications

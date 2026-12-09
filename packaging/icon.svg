@@ -1,0 +1,16 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Braid">
+  <defs>
+    <linearGradient id="bg" x1="512" y1="64" x2="512" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1c1916"/>
+      <stop offset="1" stop-color="#12110f"/>
+    </linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#bg)"/>
+  <rect x="64" y="64" width="896" height="896" rx="208" stroke="#2d2923" stroke-width="8"/>
+  <g transform="translate(76 96) scale(26)">
+    <path d="M3.5 10.5c6.8 0 6.8 11 13.6 11 4.2 0 5.8-3 9.4-5.5" stroke="#f2ece2" stroke-linecap="square" stroke-width="1.8"/>
+    <path d="M3.5 21.5c6.8 0 6.8-11 13.6-11 4.2 0 5.8 3 9.4 5.5" stroke="#f2ece2" stroke-linecap="square" stroke-width="1.8"/>
+    <path d="M19 16h9.5" stroke="#f2ece2" stroke-width="1.8"/>
+    <rect x="26" y="14" width="4" height="4" fill="#ff6f47"/>
+  </g>
+</svg>

@@ -120,9 +120,14 @@ pnpm test         # store, handoff, and conversation-flow tests
 pnpm typecheck    # main, preload, renderer
 pnpm build        # typecheck + production bundles in out/
 pnpm start        # preview the production build
+pnpm dist:mac     # macOS arm64 DMG + zip in dist/
 pnpm probe --cwd . -- opencode acp   # inspect any ACP agent
 pnpm mock Alpha   # a tiny ACP agent for switching/handoff checks
 ```
+
+Packaging is described in [docs/release.md](docs/release.md), including
+Developer ID signing, notarization, and the unsigned fallback for local test
+builds.
 
 The start screen remembers the last workspace and agent command locally.
 Conversations, turns, and agent bindings are stored under Electron's `userData`

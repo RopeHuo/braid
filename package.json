@@ -18,12 +18,15 @@
     "mock": "node scripts/mock-agent.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "build": "pnpm typecheck && electron-vite build"
+    "build": "pnpm typecheck && electron-vite build",
+    "dist:mac": "pnpm build && electron-builder --mac --arm64 --publish never",
+    "dist:mac:notarized": "pnpm build && electron-builder --mac --arm64 --publish never -c.mac.notarize=true"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.13.2",
     "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1"
+    "remark-gfm": "^4.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -32,6 +35,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.0.0",
     "electron": "^45.6.2",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
