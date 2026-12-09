@@ -111,10 +111,20 @@ pnpm dev          # dev server + Electron
 pnpm typecheck    # main, preload, renderer
 pnpm build        # typecheck + production bundles in out/
 pnpm start        # preview the production build
+pnpm probe --cwd . -- opencode acp   # inspect any ACP agent
 ```
 
 The start screen remembers the last workspace and agent command locally. A
 session lives only as long as the window; there is no persistence yet.
+
+## Compatibility
+
+ACP is the contract. **OpenCode is the first user and reference profile, not the
+definition of the product.** Braid stays capability-based so the next agent
+needs a profile, not a rewrite.
+
+See [docs/compatibility.md](docs/compatibility.md) for the current matrix, the
+probe workflow, and the agent onboarding checklist.
 
 ## License
 
