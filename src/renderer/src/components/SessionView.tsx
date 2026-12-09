@@ -96,8 +96,6 @@ export function SessionView({
     : null
   const locked = state.running || sending
   const agentName = selectedAgent ? agentLabel(selectedAgent) : 'an agent'
-  const lastUsage = [...state.turns].reverse().find((turn) => turn.usage)?.usage
-  const lastTurn = state.turns[state.turns.length - 1]
   const exited =
     selectedRuntime?.status === 'exited' ||
     selectedRuntime?.status === 'unavailable'
@@ -195,69 +193,8 @@ export function SessionView({
               {composerError}
             </p>
           ) : null}
-
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[9px] uppercase tracking-[0.13em] text-dim">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className={
-                    state.running
-                      ? 'h-1.5 w-1.5 animate-pulse bg-ember'
-                      : selectedAgent
-                        ? selectedRuntime?.status === 'exited' ||
-                          selectedRuntime?.status === 'unavailable'
-                          ? 'h-1.5 w-1.5 bg-danger'
-                          : 'h-1.5 w-1.5 bg-success'
-                        : 'h-1.5 w-1.5 bg-line-strong'
-                  }
-                />
-                {state.running
-                  ? state.cancelling
-                    ? 'stopping'
-                    : 'working'
-                  : selectedAgent
-                    ? selectedRuntime?.status === 'exited' ||
-                      selectedRuntime?.status === 'unavailable'
-                      ? selectedRuntime.status
-                      : 'ready'
-                    : 'no agent'}
-              </span>
-              {selectedAgent ? (
-                <span className="truncate text-dim/60">
-                  {agentName}
-                  {selectedAgent.version ? ` ${selectedAgent.version}` : ''}
-                </span>
-              ) : null}
-              {lastUsage ? (
-                <span className="text-dim/60">
-                  {formatTokens(lastUsage.used)} / {formatTokens(lastUsage.size)}{' '}
-                  context
-                </span>
-              ) : null}
-              {!state.running &&
-              lastTurn?.stopReason &&
-              lastTurn.stopReason !== 'end_turn' ? (
-                <span className="text-warning">
-                  stopped · {lastTurn.stopReason.replaceAll('_', ' ')}
-                </span>
-              ) : null}
-            </div>
-            <span className="text-dim/60">
-              {selectedRuntime?.protocolVersion
-                ? `ACP v${selectedRuntime.protocolVersion}`
-                : 'ACP'}{' '}
-              · stdio
-            </span>
-          </div>
         </div>
       </footer>
     </div>
   )
-}
-
-function formatTokens(value: number): string {
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}m`
-  if (value >= 1_000) return `${Math.round(value / 1_000)}k`
-  return String(value)
 }

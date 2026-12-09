@@ -190,64 +190,66 @@ export function AgentModelControl({
         ) : null}
       </div>
 
-      <span aria-hidden="true" className="h-3 w-px bg-line" />
+      {runtime && runtime.models.length > 0 ? (
+        <>
+          <span aria-hidden="true" className="h-3 w-px bg-line" />
 
-      <div className="relative min-w-0">
-        <button
-          className="flex min-w-0 items-center gap-1.5 px-1.5 py-0.5 font-mono text-[10px] text-muted transition-colors hover:text-paper disabled:hover:text-muted"
-          disabled={locked || !runtime || runtime.models.length === 0}
-          onClick={() => toggle('model')}
-          type="button"
-        >
-          <span className="max-w-[190px] truncate">{modelLabel(runtime)}</span>
-          {runtime && runtime.models.length > 0 ? (
-            <span aria-hidden="true" className="text-dim">
-              ▾
-            </span>
-          ) : null}
-        </button>
+          <div className="relative min-w-0">
+            <button
+              className="flex min-w-0 items-center gap-1.5 px-1.5 py-0.5 font-mono text-[10px] text-muted transition-colors hover:text-paper disabled:hover:text-muted"
+              disabled={locked}
+              onClick={() => toggle('model')}
+              type="button"
+            >
+              <span className="max-w-[190px] truncate">{modelLabel(runtime)}</span>
+              <span aria-hidden="true" className="text-dim">
+                ▾
+              </span>
+            </button>
 
-        {menu === 'model' && runtime ? (
-          <>
-            <div
-              className="fixed inset-0 z-20"
-              onClick={() => setMenu(null)}
-            />
-            <div className="absolute bottom-full left-0 z-30 mb-2 max-h-[340px] w-[320px] overflow-y-auto border border-line bg-[#171512] shadow-2xl">
-              {groupModels(runtime.models).map(([label, models]) => (
-                <Section key={label} label={label}>
-                  {models.map((model) => (
-                    <button
-                      className="flex w-full items-baseline gap-2 px-3 py-1.5 text-left transition-colors hover:bg-panel disabled:hover:bg-transparent"
-                      disabled={locked}
-                      key={model.value}
-                      onClick={() => {
-                        onSelectModel(model.value)
-                        setMenu(null)
-                      }}
-                      type="button"
-                    >
-                      <span className="w-3 shrink-0 font-mono text-[10px] text-ember">
-                        {model.value === runtime.modelId ? '✓' : ''}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[12px] text-paper">
-                          {model.name}
-                        </span>
-                        {model.description ? (
-                          <span className="mt-0.5 block truncate font-mono text-[9.5px] text-dim">
-                            {model.description}
+            {menu === 'model' ? (
+              <>
+                <div
+                  className="fixed inset-0 z-20"
+                  onClick={() => setMenu(null)}
+                />
+                <div className="absolute bottom-full left-0 z-30 mb-2 max-h-[340px] w-[320px] overflow-y-auto border border-line bg-[#171512] shadow-2xl">
+                  {groupModels(runtime.models).map(([label, models]) => (
+                    <Section key={label} label={label}>
+                      {models.map((model) => (
+                        <button
+                          className="flex w-full items-baseline gap-2 px-3 py-1.5 text-left transition-colors hover:bg-panel disabled:hover:bg-transparent"
+                          disabled={locked}
+                          key={model.value}
+                          onClick={() => {
+                            onSelectModel(model.value)
+                            setMenu(null)
+                          }}
+                          type="button"
+                        >
+                          <span className="w-3 shrink-0 font-mono text-[10px] text-ember">
+                            {model.value === runtime.modelId ? '✓' : ''}
                           </span>
-                        ) : null}
-                      </span>
-                    </button>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[12px] text-paper">
+                              {model.name}
+                            </span>
+                            {model.description ? (
+                              <span className="mt-0.5 block truncate font-mono text-[9.5px] text-dim">
+                                {model.description}
+                              </span>
+                            ) : null}
+                          </span>
+                        </button>
+                      ))}
+                    </Section>
                   ))}
-                </Section>
-              ))}
-            </div>
-          </>
-        ) : null}
-      </div>
+                </div>
+              </>
+            ) : null}
+          </div>
+        </>
+      ) : null}
     </div>
   )
 }

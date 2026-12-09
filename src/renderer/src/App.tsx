@@ -508,14 +508,11 @@ export default function App(): JSX.Element {
       <TitleBar
         platform={bootstrap?.platform ?? 'darwin'}
         title={view?.conversation.title ?? null}
-        version={bootstrap?.version ?? '0.1.0'}
-        workspace={view?.conversation.workspace ?? null}
       />
 
       <div className="flex min-h-0 flex-1">
         <Sidebar
           activeId={activeId}
-          agents={agents}
           conversations={summaries}
           onDelete={remove}
           onNew={startNew}

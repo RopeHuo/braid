@@ -60,11 +60,7 @@ export function Composer({
           onChange={(event) => onDraftChange(event.target.value)}
           onKeyDown={onKeyDown}
           placeholder={
-            disabled
-              ? 'Choose an agent to continue.'
-              : running
-                ? 'Agent is working…'
-                : 'Describe what you want done.'
+            disabled ? 'Select an agent.' : running ? 'Working…' : 'Ask anything.'
           }
           ref={textarea}
           rows={2}
@@ -90,10 +86,6 @@ export function Composer({
             Send
           </button>
         )}
-      </div>
-      <div className="flex items-center justify-between border-t border-line/60 px-4 py-1.5 font-mono text-[9px] uppercase tracking-[0.13em] text-dim">
-        <span>Enter to send · Shift+Enter for a new line</span>
-        <span>{draft.length > 0 ? `${draft.length} chars` : 'ACP'}</span>
       </div>
     </div>
   )

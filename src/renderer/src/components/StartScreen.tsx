@@ -32,20 +32,13 @@ export function StartScreen({
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="mx-auto flex w-full max-w-[620px] flex-1 flex-col justify-center px-8 pb-24 pt-16">
-        <Mark className="mb-8 text-paper" size={40} />
+        <Mark className="mb-10 text-paper" size={40} />
 
-        <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.22em] text-dim">
-          FIG. 01 — NEW CONVERSATION
-        </p>
         <h1 className="text-[34px] font-semibold leading-[1.08] tracking-[-0.035em] text-paper">
           One history.
           <br />
           Any agent.
         </h1>
-        <p className="mt-4 max-w-[46ch] text-[14px] leading-6 text-muted">
-          Start with one ACP agent. Later you can switch executors between turns
-          without losing the transcript or the task context.
-        </p>
 
         <form className="mt-12" onSubmit={submit}>
           <div className="mb-7">
@@ -102,12 +95,9 @@ export function StartScreen({
                 value={command}
               />
             ) : (
-              <div className="flex items-center gap-3 border border-line px-3.5 py-3">
-                <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-paper">
+              <div className="border border-line px-3.5 py-3">
+                <span className="block truncate font-mono text-[12.5px] text-paper">
                   {command}
-                </span>
-                <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-dim">
-                  ACP · stdio
                 </span>
               </div>
             )}
@@ -133,12 +123,6 @@ export function StartScreen({
             </span>
           </button>
         </form>
-
-        <div className="mt-12 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.14em] text-dim">
-          <span className="h-px flex-1 bg-line" />
-          Local process · stored on this device
-          <span className="h-px flex-1 bg-line" />
-        </div>
       </div>
     </main>
   )

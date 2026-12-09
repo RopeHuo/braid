@@ -14,9 +14,8 @@ type TranscriptProps = {
 }
 
 const SUGGESTIONS = [
-  'Explain what this project does.',
-  'Find one thing worth improving and show me the change.',
-  'Run the test suite and summarize what fails.',
+  'Explain this project.',
+  'Run the tests and report what fails.',
 ]
 
 export function Transcript({
@@ -28,17 +27,10 @@ export function Transcript({
   if (turns.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-start justify-center py-16">
-        <Mark className="mb-7 text-line-strong" size={34} />
-        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-dim">
-          Conversation ready
-        </p>
-        <h2 className="mb-3 text-[24px] font-semibold tracking-[-0.025em] text-paper">
-          Ask {agentName} to do something.
+        <Mark className="mb-8 text-line-strong" size={34} />
+        <h2 className="mb-8 text-[24px] font-semibold tracking-[-0.025em] text-paper">
+          Ask {agentName} anything.
         </h2>
-        <p className="mb-9 max-w-[48ch] text-[14px] leading-6 text-muted">
-          It works inside the workspace you chose. Switch agents between turns;
-          the transcript stays in one history.
-        </p>
         <div className="flex w-full flex-col items-start gap-2.5">
           {SUGGESTIONS.map((suggestion) => (
             <button
@@ -51,7 +43,7 @@ export function Transcript({
                 aria-hidden="true"
                 className="text-dim transition-colors group-hover:text-ember"
               >
-                +
+                →
               </span>
               {suggestion}
             </button>
@@ -86,11 +78,8 @@ function TurnBlock({
 }): JSX.Element {
   return (
     <article className="mb-2">
-      <div className="mb-3 flex items-baseline justify-between gap-4">
+      <div className="mb-3">
         <Label>You</Label>
-        <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-dim/70">
-          turn {turn.index} · {turn.agentTitle}
-        </span>
       </div>
       <p className="whitespace-pre-wrap text-[15px] leading-7 text-paper">
         {turn.prompt}
@@ -107,13 +96,20 @@ function TurnBlock({
         </details>
       ) : null}
 
-      <div className="mt-7">
+      <div className="mt-7 mb-4 flex items-center gap-3">
+        <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-dim">
+          {turn.agentTitle}
+        </span>
+        <span aria-hidden="true" className="h-px flex-1 bg-line/60" />
+      </div>
+
+      <div>
         {turn.entries.map((entry) => (
-          <EntryView agentName={turn.agentTitle} entry={entry} key={entry.id} />
+          <EntryView entry={entry} key={entry.id} />
         ))}
         {running && turn.entries.length === 0 ? (
           <p className="mb-7 font-mono text-[10px] uppercase tracking-[0.14em] text-dim">
-            Waiting for {turn.agentTitle}…
+            Working…
           </p>
         ) : null}
       </div>
@@ -127,23 +123,22 @@ function TurnBlock({
         </article>
       ) : null}
 
+      {!running && turn.stopReason && turn.stopReason !== 'end_turn' ? (
+        <p className="mb-6 font-mono text-[9px] uppercase tracking-[0.12em] text-warning">
+          stopped · {turn.stopReason.replaceAll('_', ' ')}
+        </p>
+      ) : null}
+
       {!isLast ? <hr className="my-9 border-line/60" /> : null}
     </article>
   )
 }
 
-function EntryView({
-  entry,
-  agentName,
-}: {
-  entry: Entry
-  agentName: string
-}): JSX.Element {
+function EntryView({ entry }: { entry: Entry }): JSX.Element {
   switch (entry.kind) {
     case 'assistant':
       return (
         <article className="mb-9">
-          <Label>{agentName}</Label>
           <div className={`markdown ${entry.streaming ? 'is-streaming' : ''}`}>
             <ReactMarkdown
               components={{ a: MarkdownLink }}
@@ -259,9 +254,6 @@ function Thought({
           ›
         </span>
         Thinking
-        <span className="text-dim/60">
-          · {entry.text.length.toLocaleString()} chars
-        </span>
       </summary>
       <div className="mt-3 max-h-72 overflow-y-auto border-l border-line pl-4 font-mono text-[11.5px] leading-6 whitespace-pre-wrap text-dim">
         {entry.text}

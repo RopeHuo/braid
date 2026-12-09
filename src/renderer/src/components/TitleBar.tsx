@@ -3,17 +3,10 @@ import { Mark } from './Mark'
 
 type TitleBarProps = {
   platform: string
-  version: string
-  workspace: string | null
   title: string | null
 }
 
-export function TitleBar({
-  platform,
-  version,
-  workspace,
-  title,
-}: TitleBarProps): JSX.Element {
+export function TitleBar({ platform, title }: TitleBarProps): JSX.Element {
   return (
     <header
       className="drag-region flex h-[52px] shrink-0 items-center gap-3 border-b border-line/70 pr-4"
@@ -22,9 +15,6 @@ export function TitleBar({
       <Mark className="shrink-0 text-paper" size={22} />
       <span className="font-mono text-[13px] font-semibold tracking-[-0.02em] text-paper">
         braid
-      </span>
-      <span className="font-mono text-[9px] tracking-[0.08em] text-dim">
-        {version}
       </span>
 
       {title ? (
@@ -36,20 +26,6 @@ export function TitleBar({
         </>
       ) : null}
 
-      <div className="no-drag ml-auto flex min-w-0 items-center gap-3">
-        {workspace ? (
-          <span
-            className="max-w-[46vw] truncate font-mono text-[10px] text-dim"
-            title={workspace}
-          >
-            {workspace}
-          </span>
-        ) : (
-          <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-dim">
-            Local · ACP
-          </span>
-        )}
-      </div>
     </header>
   )
 }

@@ -1,10 +1,9 @@
 import { useMemo, type JSX } from 'react'
-import type { AgentProfile, ConversationSummary } from '../../../shared/types'
+import type { ConversationSummary } from '../../../shared/types'
 import { relativeTime } from '../lib/time'
 
 type SidebarProps = {
   conversations: ConversationSummary[]
-  agents: AgentProfile[]
   activeId: string | null
   runningIds: Set<string>
   onOpen: (id: string) => void
@@ -14,7 +13,6 @@ type SidebarProps = {
 
 export function Sidebar({
   conversations,
-  agents,
   activeId,
   runningIds,
   onOpen,
@@ -55,17 +53,19 @@ export function Sidebar({
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {groups.length === 0 ? (
           <p className="px-2.5 py-3 text-[12px] leading-5 text-dim">
-            No conversations yet. Start one and its history stays here.
+            No conversations yet.
           </p>
         ) : (
           groups.map(([workspace, items]) => (
             <section className="mb-4" key={workspace}>
-              <p
-                className="mb-1 truncate px-2.5 font-mono text-[9px] uppercase tracking-[0.12em] text-dim/70"
-                title={workspace}
-              >
-                {workspaceLabel(workspace)}
-              </p>
+              {groups.length > 1 ? (
+                <p
+                  className="mb-1 truncate px-2.5 font-mono text-[9px] uppercase tracking-[0.12em] text-dim/70"
+                  title={workspace}
+                >
+                  {workspaceLabel(workspace)}
+                </p>
+              ) : null}
               {items.map((conversation) => {
                 const running = runningIds.has(conversation.id)
                 return (
@@ -93,14 +93,11 @@ export function Sidebar({
                           {conversation.title}
                         </span>
                       </div>
-                      <div className="mt-0.5 flex items-center gap-2 pl-3.5 font-mono text-[9px] uppercase tracking-[0.1em] text-dim">
-                        <span>
-                          {conversation.turnCount}{' '}
-                          {conversation.turnCount === 1 ? 'turn' : 'turns'}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span>{relativeTime(conversation.updatedAt)}</span>
-                      </div>
+                      {conversation.turnCount > 0 ? (
+                        <div className="mt-0.5 pl-3.5 font-mono text-[9px] uppercase tracking-[0.1em] text-dim">
+                          {relativeTime(conversation.updatedAt)}
+                        </div>
+                      ) : null}
                     </button>
                     <button
                       aria-label={`Delete ${conversation.title}`}
@@ -117,12 +114,6 @@ export function Sidebar({
             </section>
           ))
         )}
-      </div>
-
-      <div className="border-t border-line/60 px-3 py-2.5 font-mono text-[9px] uppercase tracking-[0.12em] text-dim">
-        {conversations.length}{' '}
-        {conversations.length === 1 ? 'conversation' : 'conversations'} ·{' '}
-        {agents.length} {agents.length === 1 ? 'agent' : 'agents'}
       </div>
     </aside>
   )
