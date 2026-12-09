@@ -118,8 +118,8 @@ binding is rebuilt under it.
 - **Left rail:** conversations, grouped by workspace. This is history.
 - **Top tabs:** currently open conversations. This is navigation, not agents.
 - **Transcript:** one stream. Every message and tool block carries an agent label.
-- **Composer:** agent selector for the next executor. When switching to a new
-  agent, a handoff preview can be opened and edited.
+- **Agent switching:** applies to the next turn. The control's placement and form
+  are still open; do not assume a composer selector yet.
 - **No per-agent tabs.** Agents are participants in a conversation, not separate
   conversations.
 
