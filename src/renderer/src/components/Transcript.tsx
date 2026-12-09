@@ -2,12 +2,14 @@ import type { JSX, ReactNode } from 'react'
 import type { ToolCallContent } from '@agentclientprotocol/sdk'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import type { Entry } from '../state/session'
+import type { Entry } from '../../../shared/transcript'
+import type { TurnView } from '../state/conversation'
 import { Mark } from './Mark'
 
 type TranscriptProps = {
   agentName: string
-  entries: Entry[]
+  turns: TurnView[]
+  running: boolean
   onSuggest: (text: string) => void
 }
 
@@ -19,22 +21,23 @@ const SUGGESTIONS = [
 
 export function Transcript({
   agentName,
-  entries,
+  turns,
+  running,
   onSuggest,
 }: TranscriptProps): JSX.Element {
-  if (entries.length === 0) {
+  if (turns.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-start justify-center py-16">
         <Mark className="mb-7 text-line-strong" size={34} />
         <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-dim">
-          Session ready
+          Conversation ready
         </p>
         <h2 className="mb-3 text-[24px] font-semibold tracking-[-0.025em] text-paper">
           Ask {agentName} to do something.
         </h2>
         <p className="mb-9 max-w-[48ch] text-[14px] leading-6 text-muted">
-          It works inside the workspace you chose. Tool calls, plans, and
-          permission requests appear here as they happen.
+          It works inside the workspace you chose. Switch agents between turns;
+          the transcript stays in one history.
         </p>
         <div className="flex w-full flex-col items-start gap-2.5">
           {SUGGESTIONS.map((suggestion) => (
@@ -60,10 +63,72 @@ export function Transcript({
 
   return (
     <div className="py-10">
-      {entries.map((entry) => (
-        <EntryView agentName={agentName} entry={entry} key={entry.id} />
+      {turns.map((turn, index) => (
+        <TurnBlock
+          isLast={index === turns.length - 1}
+          key={turn.id}
+          running={running && index === turns.length - 1}
+          turn={turn}
+        />
       ))}
     </div>
+  )
+}
+
+function TurnBlock({
+  turn,
+  running,
+  isLast,
+}: {
+  turn: TurnView
+  running: boolean
+  isLast: boolean
+}): JSX.Element {
+  return (
+    <article className="mb-2">
+      <div className="mb-3 flex items-baseline justify-between gap-4">
+        <Label>You</Label>
+        <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-dim/70">
+          turn {turn.index} · {turn.agentTitle}
+        </span>
+      </div>
+      <p className="whitespace-pre-wrap text-[15px] leading-7 text-paper">
+        {turn.prompt}
+      </p>
+
+      {turn.handoff ? (
+        <details className="mt-4 border-l border-line pl-4">
+          <summary className="cursor-pointer font-mono text-[9.5px] uppercase tracking-[0.16em] text-dim transition-colors hover:text-muted">
+            Handoff · {turn.agentTitle}
+          </summary>
+          <pre className="mt-2 max-h-72 overflow-auto border border-line/70 bg-panel/50 p-3 font-mono text-[10.5px] leading-5 whitespace-pre-wrap text-muted">
+            {turn.handoff}
+          </pre>
+        </details>
+      ) : null}
+
+      <div className="mt-7">
+        {turn.entries.map((entry) => (
+          <EntryView agentName={turn.agentTitle} entry={entry} key={entry.id} />
+        ))}
+        {running && turn.entries.length === 0 ? (
+          <p className="mb-7 font-mono text-[10px] uppercase tracking-[0.14em] text-dim">
+            Waiting for {turn.agentTitle}…
+          </p>
+        ) : null}
+      </div>
+
+      {turn.error ? (
+        <article className="mb-8 border-l border-danger pl-4">
+          <Label>Error</Label>
+          <p className="whitespace-pre-wrap font-mono text-[11.5px] leading-5 text-danger">
+            {turn.error}
+          </p>
+        </article>
+      ) : null}
+
+      {!isLast ? <hr className="my-9 border-line/60" /> : null}
+    </article>
   )
 }
 
@@ -75,16 +140,6 @@ function EntryView({
   agentName: string
 }): JSX.Element {
   switch (entry.kind) {
-    case 'user':
-      return (
-        <article className="mb-9">
-          <Label>You</Label>
-          <p className="whitespace-pre-wrap text-[15px] leading-7 text-paper">
-            {entry.text}
-          </p>
-        </article>
-      )
-
     case 'assistant':
       return (
         <article className="mb-9">
@@ -159,16 +214,6 @@ function EntryView({
               {entry.description}
             </p>
           ) : null}
-        </article>
-      )
-
-    case 'error':
-      return (
-        <article className="mb-8 border-l border-danger pl-4">
-          <Label>Error</Label>
-          <p className="whitespace-pre-wrap font-mono text-[11.5px] leading-5 text-danger">
-            {entry.text}
-          </p>
         </article>
       )
   }
@@ -262,7 +307,9 @@ function Tool({
           </p>
           <p className="mt-0.5 truncate font-mono text-[9.5px] uppercase tracking-[0.14em] text-dim">
             {entry.toolKind ?? 'tool'}
-            {location ? <span className="normal-case tracking-normal"> · {location}</span> : null}
+            {location ? (
+              <span className="normal-case tracking-normal"> · {location}</span>
+            ) : null}
           </p>
         </div>
       </div>

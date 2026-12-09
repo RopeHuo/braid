@@ -106,8 +106,9 @@ binding is rebuilt under it.
 - Switching agents applies to the next turn. The transcript stays in place.
 - While a turn is running, the agent selector is locked. The user can stop the
   turn, then switch.
-- One running turn per conversation in 0.1. Multiple conversations may exist;
-  background concurrency is a later feature.
+- One running turn per conversation in 0.1. Opening another conversation does
+  not cancel the running turn; parallel turns inside the same conversation are
+  not allowed.
 - Switching back to an agent reuses its binding when possible and injects the
   delta. If reuse is impossible, rebuild with a full brief and show a notice.
 - Cancellation is scoped to the running turn and its agent.
@@ -116,10 +117,13 @@ binding is rebuilt under it.
 ## UI model
 
 - **Left rail:** conversations, grouped by workspace. This is history.
-- **Top tabs:** currently open conversations. This is navigation, not agents.
-- **Transcript:** one stream. Every message and tool block carries an agent label.
-- **Agent switching:** applies to the next turn. The control's placement and form
-  are still open; do not assume a composer selector yet.
+- **Top tabs:** deferred. The left rail is the only navigation in 0.1.
+- **Transcript:** one stream, grouped by turn. Every turn carries the agent that
+  executed it.
+- **Composer:** a quiet current-executor control. The first half selects the
+  agent; the second half selects a model exposed by that agent's ACP
+  `configOptions` (`category: "model"`). No "next turn" label. The control locks
+  while a turn runs.
 - **No per-agent tabs.** Agents are participants in a conversation, not separate
   conversations.
 

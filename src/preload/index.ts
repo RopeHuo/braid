@@ -1,15 +1,20 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { IpcRendererEvent } from 'electron'
 import type {
-  AgentExit,
-  Bootstrap,
+  AgentProfile,
   BraidApi,
-  ConnectRequest,
-  ConnectResult,
+  BraidEvent,
+  ConnectAgentRequest,
+  ConnectAgentResult,
+  ConversationSummary,
+  ConversationView,
+  CreateConversationRequest,
+  CreateConversationResult,
   PermissionDecision,
-  PermissionPrompt,
+  PreviewHandoffRequest,
+  PromptRequest,
   PromptResult,
-  SessionEvent,
+  SetModelRequest,
 } from '../shared/types'
 
 function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
@@ -19,25 +24,40 @@ function subscribe<T>(channel: string, listener: (payload: T) => void): () => vo
 }
 
 const api: BraidApi = {
-  bootstrap: () => ipcRenderer.invoke('braid:bootstrap') as Promise<Bootstrap>,
-  connect: (request: ConnectRequest) =>
-    ipcRenderer.invoke('braid:connect', request) as Promise<ConnectResult>,
-  prompt: (text: string) =>
-    ipcRenderer.invoke('braid:prompt', text) as Promise<PromptResult>,
-  cancel: () => ipcRenderer.invoke('braid:cancel') as Promise<void>,
-  disconnect: () => ipcRenderer.invoke('braid:disconnect') as Promise<void>,
-  pickWorkspace: () => ipcRenderer.invoke('braid:pick-workspace') as Promise<string | null>,
-  openExternal: (url: string) =>
-    ipcRenderer.invoke('braid:open-external', url) as Promise<void>,
+  bootstrap: () => ipcRenderer.invoke('braid:bootstrap'),
+  pickWorkspace: () => ipcRenderer.invoke('braid:pick-workspace'),
+  openExternal: (url: string) => ipcRenderer.invoke('braid:open-external', url),
+
+  listAgents: () =>
+    ipcRenderer.invoke('braid:list-agents') as Promise<AgentProfile[]>,
+  listConversations: () =>
+    ipcRenderer.invoke('braid:list-conversations') as Promise<ConversationSummary[]>,
+  getConversation: (conversationId: string) =>
+    ipcRenderer.invoke('braid:get-conversation', conversationId) as Promise<ConversationView>,
+  createConversation: (request: CreateConversationRequest) =>
+    ipcRenderer.invoke(
+      'braid:create-conversation',
+      request,
+    ) as Promise<CreateConversationResult>,
+  deleteConversation: (conversationId: string) =>
+    ipcRenderer.invoke('braid:delete-conversation', conversationId) as Promise<void>,
+
+  connectAgent: (request: ConnectAgentRequest) =>
+    ipcRenderer.invoke('braid:connect-agent', request) as Promise<ConnectAgentResult>,
+  previewHandoff: (request: PreviewHandoffRequest) =>
+    ipcRenderer.invoke('braid:preview-handoff', request) as Promise<string | null>,
+  setModel: (request: SetModelRequest) =>
+    ipcRenderer.invoke('braid:set-model', request),
+
+  prompt: (request: PromptRequest) =>
+    ipcRenderer.invoke('braid:prompt', request) as Promise<PromptResult>,
+  cancel: (conversationId: string) =>
+    ipcRenderer.invoke('braid:cancel', conversationId) as Promise<void>,
   respondPermission: (decision: PermissionDecision) =>
     ipcRenderer.invoke('braid:permission-response', decision) as Promise<void>,
-  onUpdate: (listener: (event: SessionEvent) => void) =>
-    subscribe('braid:update', listener),
-  onPermission: (listener: (request: PermissionPrompt) => void) =>
-    subscribe('braid:permission', listener),
-  onPermissionResolved: (listener: (requestId: string) => void) =>
-    subscribe('braid:permission-resolved', listener),
-  onExit: (listener: (event: AgentExit) => void) => subscribe('braid:exit', listener),
+
+  onEvent: (listener: (event: BraidEvent) => void) =>
+    subscribe('braid:event', listener),
 }
 
 contextBridge.exposeInMainWorld('braid', api)

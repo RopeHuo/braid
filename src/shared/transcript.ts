@@ -1,6 +1,5 @@
 import type {
   PlanEntry,
-  PromptResponse,
   SessionUpdate,
   ToolCallContent,
   ToolCallLocation,
@@ -8,10 +7,8 @@ import type {
   ToolKind,
   UsageUpdate,
 } from '@agentclientprotocol/sdk'
-import type { PermissionPrompt } from '../../../shared/types'
 
 export type Entry =
-  | { kind: 'user'; id: string; text: string }
   | {
       kind: 'assistant'
       id: string
@@ -44,115 +41,29 @@ export type Entry =
       title: string
       description: string | null
     }
-  | { kind: 'error'; id: string; text: string }
 
-export type SessionState = {
+export type Transcript = {
   entries: Entry[]
   nextId: number
-  running: boolean
-  cancelling: boolean
-  pendingPermissions: PermissionPrompt[]
   usage: UsageUpdate | null
-  stopReason: PromptResponse['stopReason'] | null
 }
 
-export const initialSessionState: SessionState = {
-  entries: [],
-  nextId: 1,
-  running: false,
-  cancelling: false,
-  pendingPermissions: [],
-  usage: null,
-  stopReason: null,
+export function createTranscript(): Transcript {
+  return { entries: [], nextId: 1, usage: null }
 }
 
-export type SessionAction =
-  | { type: 'reset' }
-  | { type: 'prompt'; text: string }
-  | { type: 'update'; update: SessionUpdate }
-  | { type: 'prompt-finished'; stopReason: PromptResponse['stopReason'] }
-  | { type: 'prompt-failed'; message: string }
-  | { type: 'agent-exited' }
-  | { type: 'cancelling' }
-  | { type: 'permission'; request: PermissionPrompt }
-  | { type: 'permission-cleared'; requestId: string }
-
-export function sessionReducer(
-  state: SessionState,
-  action: SessionAction,
-): SessionState {
-  switch (action.type) {
-    case 'reset':
-      return initialSessionState
-
-    case 'prompt':
-      return {
-        ...state,
-        entries: [
-          ...closeStreams(state.entries),
-          { kind: 'user', id: nextId(state), text: action.text },
-        ],
-        nextId: state.nextId + 1,
-        running: true,
-        cancelling: false,
-        stopReason: null,
-      }
-
-    case 'update':
-      return applyUpdate(state, action.update)
-
-    case 'prompt-finished':
-      return {
-        ...state,
-        entries: closeStreams(state.entries),
-        running: false,
-        cancelling: false,
-        stopReason: action.stopReason,
-        pendingPermissions: [],
-      }
-
-    case 'prompt-failed':
-      return {
-        ...state,
-        entries: [
-          ...closeStreams(state.entries),
-          { kind: 'error', id: nextId(state), text: action.message },
-        ],
-        nextId: state.nextId + 1,
-        running: false,
-        cancelling: false,
-        pendingPermissions: [],
-      }
-
-    case 'agent-exited':
-      return {
-        ...state,
-        entries: closeStreams(state.entries),
-        running: false,
-        cancelling: false,
-        pendingPermissions: [],
-      }
-
-    case 'cancelling':
-      return { ...state, cancelling: true }
-
-    case 'permission':
-      return {
-        ...state,
-        pendingPermissions: [...state.pendingPermissions, action.request],
-      }
-
-    case 'permission-cleared':
-      return {
-        ...state,
-        pendingPermissions: state.pendingPermissions.filter(
-          (request) => request.requestId !== action.requestId,
-        ),
-      }
+export function replayTranscript(updates: SessionUpdate[]): Transcript {
+  let state = createTranscript()
+  for (const update of updates) {
+    state = applyTranscriptUpdate(state, update)
   }
+  return state
 }
 
-function applyUpdate(state: SessionState, update: SessionUpdate): SessionState {
+export function applyTranscriptUpdate(
+  state: Transcript,
+  update: SessionUpdate,
+): Transcript {
   switch (update.sessionUpdate) {
     case 'agent_message_chunk':
       return appendChunk(state, 'assistant', update)
@@ -247,14 +158,18 @@ function applyUpdate(state: SessionState, update: SessionUpdate): SessionState {
   }
 }
 
+export function closeTranscriptStreams(state: Transcript): Transcript {
+  return { ...state, entries: closeStreams(state.entries) }
+}
+
 function appendChunk(
-  state: SessionState,
+  state: Transcript,
   kind: 'assistant' | 'thought',
   update: Extract<
     SessionUpdate,
     { sessionUpdate: 'agent_message_chunk' | 'agent_thought_chunk' }
   >,
-): SessionState {
+): Transcript {
   if (update.content.type !== 'text' || !update.content.text) return state
 
   const messageId = update.messageId ?? null
@@ -304,6 +219,6 @@ function closeStreams(entries: Entry[]): Entry[] {
   })
 }
 
-function nextId(state: SessionState): string {
+function nextId(state: Transcript): string {
   return `entry-${state.nextId}`
 }

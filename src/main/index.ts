@@ -1,26 +1,27 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { fileURLToPath } from 'node:url'
-import { AcpSession } from './acp'
+import { join } from 'node:path'
+import { ConversationManager } from './conversations'
+import { ConversationStore } from './store'
 import type {
-  ConnectRequest,
+  BraidEvent,
+  ConnectAgentRequest,
+  CreateConversationRequest,
   PermissionDecision,
-  SessionEvent,
+  PreviewHandoffRequest,
+  PromptRequest,
+  SetModelRequest,
 } from '../shared/types'
 
-const session = new AcpSession({
-  name: 'braid',
-  title: 'Braid',
-  version: app.getVersion(),
-})
-
 let mainWindow: BrowserWindow | null = null
+let manager: ConversationManager | null = null
 
 function createWindow(): void {
   const window = new BrowserWindow({
-    width: 1080,
-    height: 760,
-    minWidth: 720,
-    minHeight: 520,
+    width: 1120,
+    height: 780,
+    minWidth: 760,
+    minHeight: 540,
     show: false,
     backgroundColor: '#12110f',
     titleBarStyle: 'hiddenInset',
@@ -41,8 +42,8 @@ function createWindow(): void {
   window.webContents.on('will-navigate', (event) => event.preventDefault())
 
   window.on('closed', () => {
-    void session.disconnect()
     mainWindow = null
+    void manager?.dispose()
   })
 
   const rendererUrl = process.env['ELECTRON_RENDERER_URL']
@@ -61,7 +62,7 @@ function send(channel: string, payload: unknown): void {
   }
 }
 
-function registerIpc(): void {
+function registerIpc(conversations: ConversationManager): void {
   ipcMain.handle('braid:bootstrap', () => ({
     home: app.getPath('home'),
     platform: process.platform,
@@ -84,29 +85,85 @@ function registerIpc(): void {
     await shell.openExternal(url)
   })
 
-  ipcMain.handle('braid:connect', async (_event, request: ConnectRequest) => {
-    if (typeof request?.command !== 'string' || typeof request?.cwd !== 'string') {
-      throw new Error('Invalid connection request.')
-    }
-    return session.connect(request, {
-      onUpdate: (event: SessionEvent) => send('braid:update', event),
-      onPermission: (permission) => send('braid:permission', permission),
-      onPermissionResolved: (requestId) =>
-        send('braid:permission-resolved', requestId),
-      onExit: (exit) => send('braid:exit', exit),
-      onLog: (line) => console.error('[agent]', line),
-    })
+  ipcMain.handle('braid:list-agents', () => conversations.listAgents())
+  ipcMain.handle('braid:list-conversations', () => conversations.listConversations())
+
+  ipcMain.handle('braid:get-conversation', (_event, conversationId: unknown) => {
+    return conversations.getConversation(requireId(conversationId))
   })
 
-  ipcMain.handle('braid:prompt', async (_event, text: string) => {
-    if (typeof text !== 'string' || !text.trim()) {
-      throw new Error('Prompt is empty.')
-    }
-    return session.prompt(text)
+  ipcMain.handle(
+    'braid:create-conversation',
+    (_event, request: CreateConversationRequest) => {
+      if (
+        typeof request?.workspace !== 'string' ||
+        typeof request?.command !== 'string'
+      ) {
+        throw new Error('Invalid conversation request.')
+      }
+      return conversations.createConversation(request)
+    },
+  )
+
+  ipcMain.handle('braid:delete-conversation', (_event, conversationId: unknown) => {
+    return conversations.deleteConversation(requireId(conversationId))
   })
 
-  ipcMain.handle('braid:cancel', () => session.cancel())
-  ipcMain.handle('braid:disconnect', () => session.disconnect())
+  ipcMain.handle('braid:connect-agent', (_event, request: ConnectAgentRequest) => {
+    if (typeof request?.conversationId !== 'string') {
+      throw new Error('Invalid agent connection request.')
+    }
+    if (request.agentId !== undefined && typeof request.agentId !== 'string') {
+      throw new Error('Invalid agent id.')
+    }
+    if (request.command !== undefined && typeof request.command !== 'string') {
+      throw new Error('Invalid agent command.')
+    }
+    return conversations.connectAgent(request)
+  })
+
+  ipcMain.handle('braid:preview-handoff', (_event, request: PreviewHandoffRequest) => {
+    if (
+      typeof request?.conversationId !== 'string' ||
+      typeof request?.agentId !== 'string'
+    ) {
+      throw new Error('Invalid handoff request.')
+    }
+    return conversations.previewHandoff(request)
+  })
+
+  ipcMain.handle('braid:set-model', (_event, request: SetModelRequest) => {
+    if (
+      typeof request?.conversationId !== 'string' ||
+      typeof request?.agentId !== 'string' ||
+      typeof request?.modelId !== 'string'
+    ) {
+      throw new Error('Invalid model request.')
+    }
+    return conversations.setModel(request)
+  })
+
+  ipcMain.handle('braid:prompt', (_event, request: PromptRequest) => {
+    if (
+      typeof request?.conversationId !== 'string' ||
+      typeof request?.agentId !== 'string' ||
+      typeof request?.text !== 'string'
+    ) {
+      throw new Error('Invalid prompt request.')
+    }
+    if (
+      request.handoff !== undefined &&
+      request.handoff !== null &&
+      typeof request.handoff !== 'string'
+    ) {
+      throw new Error('Invalid handoff.')
+    }
+    return conversations.prompt(request)
+  })
+
+  ipcMain.handle('braid:cancel', (_event, conversationId: unknown) => {
+    return conversations.cancel(requireId(conversationId))
+  })
 
   ipcMain.handle(
     'braid:permission-response',
@@ -117,26 +174,52 @@ function registerIpc(): void {
       ) {
         throw new Error('Invalid permission response.')
       }
-      session.respondPermission(decision)
+      conversations.respondPermission(decision)
     },
   )
 }
 
+function requireId(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new Error('Conversation id is required.')
+  }
+  return value
+}
+
 app.setName('Braid')
 
-app.whenReady().then(() => {
-  registerIpc()
-  createWindow()
+app
+  .whenReady()
+  .then(async () => {
+    const store = new ConversationStore(join(app.getPath('userData'), 'braid'))
+    const conversations = new ConversationManager(
+      store,
+      {
+        name: 'braid',
+        title: 'Braid',
+        version: app.getVersion(),
+      },
+      (event: BraidEvent) => send('braid:event', event),
+    )
+    await conversations.init()
+    manager = conversations
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    registerIpc(conversations)
+    createWindow()
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    })
   })
-})
+  .catch((error: unknown) => {
+    console.error('[braid] startup failed', error)
+    app.quit()
+  })
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
 app.on('before-quit', () => {
-  void session.disconnect()
+  void manager?.dispose()
 })

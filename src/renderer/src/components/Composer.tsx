@@ -1,10 +1,18 @@
-import { useEffect, useRef, type JSX, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  type JSX,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 
 type ComposerProps = {
   draft: string
   running: boolean
   cancelling: boolean
   disabled: boolean
+  header?: ReactNode
+  handoffBar?: ReactNode
   onDraftChange: (value: string) => void
   onSend: () => void
   onCancel: () => void
@@ -15,6 +23,8 @@ export function Composer({
   running,
   cancelling,
   disabled,
+  header,
+  handoffBar,
   onDraftChange,
   onSend,
   onCancel,
@@ -35,6 +45,13 @@ export function Composer({
 
   return (
     <div className="border border-line bg-panel/40 transition-colors focus-within:border-line-strong">
+      {header ? (
+        <div className="flex min-h-[30px] items-center gap-2 border-b border-line/60 px-2 py-1">
+          {header}
+        </div>
+      ) : null}
+      {handoffBar}
+
       <div className="flex items-end gap-3 px-4 pt-3.5 pb-2">
         <textarea
           aria-label="Message"
@@ -44,7 +61,7 @@ export function Composer({
           onKeyDown={onKeyDown}
           placeholder={
             disabled
-              ? 'Agent is not connected.'
+              ? 'Choose an agent to continue.'
               : running
                 ? 'Agent is working…'
                 : 'Describe what you want done.'

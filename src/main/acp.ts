@@ -1,4 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
@@ -9,14 +10,15 @@ import {
   PROTOCOL_VERSION,
   type ClientConnection,
   type InitializeResponse,
-  type NewSessionResponse,
   type RequestPermissionRequest,
   type RequestPermissionResponse,
+  type SessionConfigOption,
 } from '@agentclientprotocol/sdk'
 import type {
   AgentExit,
   ConnectRequest,
   ConnectResult,
+  ModelConfigOption,
   PermissionDecision,
   PermissionPrompt,
   PromptResult,
@@ -55,11 +57,11 @@ export class AcpSession {
   private sessionId: string | null = null
   private handlers: AcpHandlers | null = null
   private permissions = new Map<string, PendingPermission>()
-  private permissionSequence = 0
   private stderrTail: string[] = []
   private running = false
   private connecting = false
   private disposed = false
+  private suppressUpdates = false
 
   constructor(private readonly clientInfo: ClientInfo) {}
 
@@ -127,6 +129,7 @@ export class AcpSession {
 
         const app = createClientApp({ name: 'braid' })
           .onNotification('session/update', ({ params }) => {
+            if (this.suppressUpdates) return
             this.handlers?.onUpdate({
               sessionId: params.sessionId,
               update: params.update,
@@ -139,17 +142,20 @@ export class AcpSession {
         const connection = app.connect(stream)
         this.connection = connection
 
-        const initialized: InitializeResponse = await connection.agent.request('initialize', {
-          protocolVersion: PROTOCOL_VERSION,
-          clientCapabilities: {
-            fs: {
-              readTextFile: false,
-              writeTextFile: false,
+        const initialized: InitializeResponse = await connection.agent.request(
+          'initialize',
+          {
+            protocolVersion: PROTOCOL_VERSION,
+            clientCapabilities: {
+              fs: {
+                readTextFile: false,
+                writeTextFile: false,
+              },
+              terminal: false,
             },
-            terminal: false,
+            clientInfo: this.clientInfo,
           },
-          clientInfo: this.clientInfo,
-        })
+        )
 
         if (initialized.protocolVersion !== PROTOCOL_VERSION) {
           throw new Error(
@@ -157,18 +163,71 @@ export class AcpSession {
           )
         }
 
-        const session: NewSessionResponse = await connection.agent.request('session/new', {
-          cwd,
-          mcpServers: [],
-        })
+        const capabilities = {
+          resume: Boolean(
+            initialized.agentCapabilities?.sessionCapabilities?.resume,
+          ),
+          load: Boolean(initialized.agentCapabilities?.loadSession),
+        }
 
-        this.sessionId = session.sessionId
+        let sessionId: string | null = null
+        let configOptions: SessionConfigOption[] = []
+        let resumed = false
+        const previousSessionId = request.resumeSessionId?.trim() || null
+
+        if (previousSessionId && capabilities.resume) {
+          try {
+            const response = await connection.agent.request('session/resume', {
+              sessionId: previousSessionId,
+              cwd,
+              mcpServers: [],
+            })
+            sessionId = previousSessionId
+            configOptions = response.configOptions ?? []
+            resumed = true
+          } catch {
+            // Fall back to load or a fresh session below.
+          }
+        }
+
+        if (!sessionId && previousSessionId && capabilities.load) {
+          try {
+            this.suppressUpdates = true
+            const response = await connection.agent.request('session/load', {
+              sessionId: previousSessionId,
+              cwd,
+              mcpServers: [],
+            })
+            sessionId = previousSessionId
+            configOptions = response.configOptions ?? []
+            resumed = true
+          } catch {
+            // Fall back to a fresh session below.
+          } finally {
+            this.suppressUpdates = false
+          }
+        }
+
+        if (!sessionId) {
+          const session = await connection.agent.request('session/new', {
+            cwd,
+            mcpServers: [],
+          })
+          sessionId = session.sessionId
+          configOptions = session.configOptions ?? []
+        }
+
+        this.sessionId = sessionId
+        const modelConfig = readModelConfig(configOptions)
 
         return {
-          sessionId: session.sessionId,
+          sessionId,
           cwd,
           protocolVersion: initialized.protocolVersion,
           agent: describeAgent(initialized),
+          capabilities,
+          configOptions: modelConfig ? [modelConfig] : [],
+          resumed,
         }
       } catch (error) {
         const message = errorMessage(error)
@@ -204,6 +263,23 @@ export class AcpSession {
     }
   }
 
+  async setConfigOption(
+    configId: string,
+    value: string,
+  ): Promise<ModelConfigOption | null> {
+    const connection = this.connection
+    const sessionId = this.sessionId
+    if (!connection || !sessionId) {
+      throw new Error('No agent session is connected.')
+    }
+    const response = await connection.agent.request('session/set_config_option', {
+      sessionId,
+      configId,
+      value,
+    })
+    return readModelConfig(response.configOptions)
+  }
+
   async cancel(): Promise<void> {
     this.cancelPermissions()
     if (this.connection && this.sessionId) {
@@ -230,13 +306,15 @@ export class AcpSession {
     this.dispose()
   }
 
-  private requestPermission(params: RequestPermissionRequest): Promise<RequestPermissionResponse> {
+  private requestPermission(
+    params: RequestPermissionRequest,
+  ): Promise<RequestPermissionResponse> {
     if (this.disposed) {
       return Promise.resolve({ outcome: { outcome: 'cancelled' } })
     }
 
     return new Promise((resolve) => {
-      const requestId = `permission-${++this.permissionSequence}`
+      const requestId = `permission-${randomUUID()}`
       const request: PendingPermission = {
         requestId,
         sessionId: params.sessionId,
@@ -295,6 +373,45 @@ function describeAgent(initialized: InitializeResponse): ConnectResult['agent'] 
     name: info?.name ?? 'agent',
     title: info?.title ?? info?.name ?? 'Agent',
     version: info?.version ?? 'unknown',
+  }
+}
+
+export function readModelConfig(
+  options: SessionConfigOption[] | null | undefined,
+): ModelConfigOption | null {
+  const option = options?.find(
+    (item) => item.category === 'model' && item.type === 'select',
+  )
+  if (!option || option.type !== 'select') return null
+
+  const rawOptions = option.options
+  const entries: ModelConfigOption['options'] = []
+
+  for (const item of rawOptions) {
+    if ('group' in item) {
+      for (const child of item.options) {
+        entries.push({
+          value: child.value,
+          name: child.name,
+          description: child.description ?? null,
+          group: item.name,
+        })
+      }
+    } else {
+      entries.push({
+        value: item.value,
+        name: item.name,
+        description: item.description ?? null,
+        group: null,
+      })
+    }
+  }
+
+  return {
+    id: option.id,
+    name: option.name,
+    currentValue: option.currentValue,
+    options: entries,
   }
 }
 

@@ -85,6 +85,16 @@ The probe intentionally advertises no `fs` or `terminal` client capabilities and
 answers permission requests with `cancelled`, so it inspects an agent without
 granting it control of the machine.
 
+For UI and conversation-flow work there is a tiny mock agent:
+
+```bash
+pnpm mock Alpha   # use "node scripts/mock-agent.mjs Alpha" in the app
+```
+
+It reports whether it received a plain prompt, a full brief, or a delta, can
+request permission when the prompt contains "permission", and finishes a
+"slow" prompt when cancelled. It is a test fixture, not a conformance target.
+
 ## Adding an agent
 
 1. Run the probe without `--prompt`, then with a short prompt.
@@ -98,17 +108,19 @@ granting it control of the machine.
 
 ## Client status
 
-Braid 0.0.1 advertises:
+Braid 0.1 supports:
 
 - ACP v1 over newline-delimited JSON-RPC on stdio
 - text prompts and text/resource-link content
 - `session/request_permission`
+- `session/resume` / `session/load` when the agent supports them
+- session config options, including `category: "model"` selection
 - no `fs` or `terminal` capabilities
-- no auth flow yet; the agent must already be authenticated
+- no auth flow; the agent must already be authenticated
 
-Not implemented yet: `session/list`, `session/load`, `session/resume`,
-`session/close`, MCP server configuration, image prompts, agent auth, and
-session persistence.
+Conversations, turns, and agent binding metadata are stored locally as JSON.
+Not implemented yet: `session/list`, `session/close`, MCP server configuration,
+image prompts, and agent auth.
 
 ## References
 

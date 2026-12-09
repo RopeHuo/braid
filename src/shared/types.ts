@@ -8,6 +8,7 @@ import type {
 export type ConnectRequest = {
   command: string
   cwd: string
+  resumeSessionId?: string | null
 }
 
 export type AgentIdentity = {
@@ -16,11 +17,19 @@ export type AgentIdentity = {
   version: string
 }
 
+export type AgentCapabilities = {
+  resume: boolean
+  load: boolean
+}
+
 export type ConnectResult = {
   sessionId: string
   cwd: string
   protocolVersion: number
   agent: AgentIdentity
+  capabilities: AgentCapabilities
+  configOptions: ModelConfigOption[]
+  resumed: boolean
 }
 
 export type SessionEvent = {
@@ -41,7 +50,7 @@ export type PermissionDecision = {
 }
 
 export type PromptResult = {
-  stopReason: PromptResponse['stopReason']
+  stopReason: PromptResponse['stopReason'] | null
 }
 
 export type AgentExit = {
@@ -55,17 +64,195 @@ export type Bootstrap = {
   version: string
 }
 
+// --- Conversation model ---------------------------------------------------
+
+export type AgentStatus = 'idle' | 'connecting' | 'running' | 'exited' | 'unavailable'
+
+export type AgentProfile = {
+  id: string
+  command: string
+  name: string | null
+  version: string | null
+  createdAt: string
+  lastUsedAt: string
+}
+
+export type ConversationAgentRef = {
+  id: string
+  title: string
+}
+
+export type ConversationSummary = {
+  id: string
+  title: string
+  workspace: string
+  createdAt: string
+  updatedAt: string
+  turnCount: number
+  lastAgentId: string | null
+  agents: ConversationAgentRef[]
+}
+
+export type StoredTurn = {
+  id: string
+  index: number
+  agentId: string
+  agentTitle: string
+  agentVersion: string
+  modelId: string | null
+  prompt: string
+  handoff: string | null
+  events: SessionUpdate[]
+  stopReason: PromptResponse['stopReason'] | null
+  error: string | null
+  startedAt: string
+  finishedAt: string | null
+}
+
+export type StoredBinding = {
+  agentId: string
+  sessionId: string | null
+  lastSeenTurn: number
+  modelId: string | null
+  supportsResume: boolean
+  supportsLoad: boolean
+}
+
+export type ConversationRecord = {
+  schemaVersion: 1
+  id: string
+  title: string
+  workspace: string
+  createdAt: string
+  updatedAt: string
+  lastAgentId: string | null
+  turns: StoredTurn[]
+  bindings: StoredBinding[]
+}
+
+export type ModelOption = {
+  value: string
+  name: string
+  description: string | null
+  group: string | null
+}
+
+export type ModelConfigOption = {
+  id: string
+  name: string
+  currentValue: string
+  options: ModelOption[]
+}
+
+export type AgentRuntime = {
+  agentId: string
+  status: AgentStatus
+  models: ModelOption[]
+  modelId: string | null
+  modelConfigId: string | null
+  protocolVersion: number | null
+  error: string | null
+}
+
+export type ConversationView = {
+  conversation: ConversationRecord
+  runtimes: AgentRuntime[]
+  runningTurnId: string | null
+  permissions: PermissionEvent[]
+}
+
+export type PermissionEvent = {
+  conversationId: string
+  agentId: string
+  request: PermissionPrompt
+}
+
+export type TurnFinished = {
+  conversationId: string
+  turnId: string
+  agentId: string
+  stopReason: PromptResponse['stopReason'] | null
+  finishedAt: string
+  error: string | null
+}
+
+export type BraidEvent =
+  | { type: 'conversation-updated'; summary: ConversationSummary }
+  | { type: 'conversation-deleted'; conversationId: string }
+  | { type: 'turn-started'; conversationId: string; turn: StoredTurn }
+  | {
+      type: 'turn-update'
+      conversationId: string
+      turnId: string
+      agentId: string
+      update: SessionUpdate
+    }
+  | ({ type: 'turn-finished' } & TurnFinished)
+  | ({ type: 'permission' } & PermissionEvent)
+  | { type: 'permission-resolved'; requestId: string }
+  | { type: 'agent-status'; conversationId: string; runtime: AgentRuntime }
+
+export type CreateConversationRequest = {
+  workspace: string
+  command: string
+}
+
+export type CreateConversationResult = {
+  conversation: ConversationView
+  agent: AgentProfile
+  summary: ConversationSummary
+}
+
+export type ConnectAgentRequest = {
+  conversationId: string
+  agentId?: string
+  command?: string
+}
+
+export type ConnectAgentResult = {
+  agent: AgentProfile
+  runtime: AgentRuntime
+  conversation: ConversationSummary
+}
+
+export type PromptRequest = {
+  conversationId: string
+  agentId: string
+  text: string
+  handoff?: string | null
+}
+
+export type SetModelRequest = {
+  conversationId: string
+  agentId: string
+  modelId: string
+}
+
+export type PreviewHandoffRequest = {
+  conversationId: string
+  agentId: string
+}
+
 export type BraidApi = {
   bootstrap: () => Promise<Bootstrap>
-  connect: (request: ConnectRequest) => Promise<ConnectResult>
-  prompt: (text: string) => Promise<PromptResult>
-  cancel: () => Promise<void>
-  disconnect: () => Promise<void>
   pickWorkspace: () => Promise<string | null>
   openExternal: (url: string) => Promise<void>
+
+  listAgents: () => Promise<AgentProfile[]>
+  listConversations: () => Promise<ConversationSummary[]>
+  getConversation: (conversationId: string) => Promise<ConversationView>
+  createConversation: (
+    request: CreateConversationRequest,
+  ) => Promise<CreateConversationResult>
+  deleteConversation: (conversationId: string) => Promise<void>
+
+  connectAgent: (request: ConnectAgentRequest) => Promise<ConnectAgentResult>
+  previewHandoff: (request: PreviewHandoffRequest) => Promise<string | null>
+  setModel: (request: SetModelRequest) => Promise<AgentRuntime>
+
+  prompt: (request: PromptRequest) => Promise<PromptResult>
+  cancel: (conversationId: string) => Promise<void>
   respondPermission: (decision: PermissionDecision) => Promise<void>
-  onUpdate: (listener: (event: SessionEvent) => void) => () => void
-  onPermission: (listener: (request: PermissionPrompt) => void) => () => void
-  onPermissionResolved: (listener: (requestId: string) => void) => () => void
-  onExit: (listener: (event: AgentExit) => void) => () => void
+
+  onEvent: (listener: (event: BraidEvent) => void) => () => void
 }

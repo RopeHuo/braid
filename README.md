@@ -7,9 +7,10 @@ Braid is an open-source desktop app for coding agents. It speaks the
 agent can run inside one native window: streaming text, tool calls, plans,
 permission prompts, and session history.
 
-> **Status: 0.0.1 — first light.** One window, one agent, one session.
-> Connect over ACP, send a prompt, watch the stream, cancel a turn, and answer
-> permission requests. Packaging and session history come later.
+> **Status: 0.1 — conversations.** One window, one local history, any agent.
+> Start with one ACP agent, then switch executors between turns. Braid keeps the
+> transcript, briefs a new agent, and gives a returning agent only what it missed.
+> Packaging comes later.
 
 ## Why
 
@@ -62,8 +63,13 @@ Braid (Electron)                          Agent
 long-lived request rather than a call with a timeout. That shape is what the
 event-driven store is built around.
 
-Braid advertises no `fs` or `terminal` client capabilities in 0.0.1. The agent
+Braid advertises no `fs` or `terminal` client capabilities in 0.1. The agent
 uses its own local tools; the wire carries the turn, not the machine.
+
+A **conversation** is the unit of history, not an agent session. Each agent
+binding owns an ACP session, resumes it when the agent supports that, and is
+otherwise rebuilt with a visible brief. The transcript lives in one local JSON
+document per conversation, so switching agents never splits the task history.
 
 ## Design
 
@@ -90,9 +96,9 @@ Two rules, borrowed from the RopeHuo / Strand design language:
 | Version | Scope |
 | --- | --- |
 | 0.0.1 | One window, one agent, one session. Send, stream, cancel, permission prompts. |
-| 0.1 | Conversations with multiple agents, local history, handoff on agent switch. |
+| 0.1 | Conversations, multiple agents per conversation, local history, handoff, model selection. |
 | 0.2 | Rich tool rendering, plans, usage, auth flows, code highlighting. |
-| v1 | Packaged builds, auto-update, multiple agents. |
+| v1 | Packaged builds, auto-update, agent discovery. |
 
 ## Development
 
@@ -110,14 +116,18 @@ yet, and it does not proxy model traffic.
 ```bash
 pnpm install
 pnpm dev          # dev server + Electron
+pnpm test         # store, handoff, and conversation-flow tests
 pnpm typecheck    # main, preload, renderer
 pnpm build        # typecheck + production bundles in out/
 pnpm start        # preview the production build
 pnpm probe --cwd . -- opencode acp   # inspect any ACP agent
+pnpm mock Alpha   # a tiny ACP agent for switching/handoff checks
 ```
 
-The start screen remembers the last workspace and agent command locally. A
-session lives only as long as the window; there is no persistence yet.
+The start screen remembers the last workspace and agent command locally.
+Conversations, turns, and agent bindings are stored under Electron's `userData`
+directory. The transcript survives restarts, agent crashes, and agent switches;
+an unfinished turn is marked interrupted on the next open.
 
 ## Compatibility
 

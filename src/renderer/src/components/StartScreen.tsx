@@ -4,31 +4,29 @@ import { Mark } from './Mark'
 type StartScreenProps = {
   command: string
   cwd: string
-  connecting: boolean
+  creating: boolean
   error: string | null
-  exitNotice: string | null
   onCommandChange: (value: string) => void
   onCwdChange: (value: string) => void
   onBrowse: () => void
-  onConnect: () => void
+  onCreate: () => void
 }
 
 export function StartScreen({
   command,
   cwd,
-  connecting,
+  creating,
   error,
-  exitNotice,
   onCommandChange,
   onCwdChange,
   onBrowse,
-  onConnect,
+  onCreate,
 }: StartScreenProps): JSX.Element {
   const [showAdvanced, setShowAdvanced] = useState(false)
 
   function submit(event: FormEvent): void {
     event.preventDefault()
-    if (!connecting) onConnect()
+    if (!creating) onCreate()
   }
 
   return (
@@ -37,16 +35,16 @@ export function StartScreen({
         <Mark className="mb-8 text-paper" size={40} />
 
         <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.22em] text-dim">
-          FIG. 01 — CONNECTION
+          FIG. 01 — NEW CONVERSATION
         </p>
         <h1 className="text-[34px] font-semibold leading-[1.08] tracking-[-0.035em] text-paper">
-          One surface for all
+          One history.
           <br />
-          your coding agents.
+          Any agent.
         </h1>
-        <p className="mt-4 max-w-[44ch] text-[14px] leading-6 text-muted">
-          Braid is an ACP client. It launches the agent, renders the turn, and
-          keeps the permissions in your hands.
+        <p className="mt-4 max-w-[46ch] text-[14px] leading-6 text-muted">
+          Start with one ACP agent. Later you can switch executors between turns
+          without losing the transcript or the task context.
         </p>
 
         <form className="mt-12" onSubmit={submit}>
@@ -105,19 +103,15 @@ export function StartScreen({
               />
             ) : (
               <div className="flex items-center gap-3 border border-line px-3.5 py-3">
-                <span className="font-mono text-[12.5px] text-paper">{command}</span>
-                <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.12em] text-dim">
+                <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-paper">
+                  {command}
+                </span>
+                <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-dim">
                   ACP · stdio
                 </span>
               </div>
             )}
           </div>
-
-          {exitNotice ? (
-            <p className="mb-5 border-l border-danger pl-3 font-mono text-[11.5px] leading-5 text-danger">
-              {exitNotice}
-            </p>
-          ) : null}
 
           {error ? (
             <p className="mb-5 whitespace-pre-wrap border-l border-danger pl-3 font-mono text-[11.5px] leading-5 text-danger">
@@ -127,10 +121,10 @@ export function StartScreen({
 
           <button
             className="group flex w-full items-center justify-between bg-ember px-5 py-3.5 text-left text-[13px] font-semibold text-ink transition-colors hover:bg-[#ff815d] disabled:cursor-wait disabled:opacity-60"
-            disabled={connecting || !cwd.trim() || !command.trim()}
+            disabled={creating || !cwd.trim() || !command.trim()}
             type="submit"
           >
-            <span>{connecting ? 'Connecting…' : 'Connect'}</span>
+            <span>{creating ? 'Starting…' : 'Start conversation'}</span>
             <span
               aria-hidden="true"
               className="font-mono text-[15px] transition-transform group-hover:translate-x-0.5"
@@ -142,7 +136,7 @@ export function StartScreen({
 
         <div className="mt-12 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.14em] text-dim">
           <span className="h-px flex-1 bg-line" />
-          Local process · ACP v1 · nothing proxied
+          Local process · stored on this device
           <span className="h-px flex-1 bg-line" />
         </div>
       </div>

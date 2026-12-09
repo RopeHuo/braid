@@ -1,6 +1,6 @@
 {
   "name": "braid",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "One surface for all your coding agents.",
   "main": "./out/main/index.js",
   "author": "RopeHuo",
@@ -15,6 +15,8 @@
     "dev": "electron-vite dev",
     "start": "electron-vite preview",
     "probe": "node scripts/probe-agent.mjs",
+    "mock": "node scripts/mock-agent.mjs",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "build": "pnpm typecheck && electron-vite build"
   },
@@ -35,6 +37,7 @@
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.2"
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
   }
 }

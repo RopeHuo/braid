@@ -4,12 +4,14 @@ import type { PermissionPrompt } from '../../../shared/types'
 type PermissionBarProps = {
   request: PermissionPrompt
   queued: number
+  agentTitle: string
   onDecide: (requestId: string, optionId: string | null) => void
 }
 
 export function PermissionBar({
   request,
   queued,
+  agentTitle,
   onDecide,
 }: PermissionBarProps): JSX.Element {
   const title = request.toolCall.title ?? 'Tool call'
@@ -25,7 +27,7 @@ export function PermissionBar({
           Permission required
         </span>
         <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-ember/60">
-          {kind}
+          {agentTitle} · {kind}
           {queued > 0 ? ` · ${queued} more` : ''}
         </span>
       </div>

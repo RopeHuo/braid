@@ -5,16 +5,14 @@ type TitleBarProps = {
   platform: string
   version: string
   workspace: string | null
-  sessionActive: boolean
-  onCloseSession: () => void
+  title: string | null
 }
 
 export function TitleBar({
   platform,
   version,
   workspace,
-  sessionActive,
-  onCloseSession,
+  title,
 }: TitleBarProps): JSX.Element {
   return (
     <header
@@ -29,27 +27,23 @@ export function TitleBar({
         {version}
       </span>
 
-      {workspace ? (
+      {title ? (
         <>
           <span aria-hidden="true" className="h-3 w-px bg-line" />
-          <span
-            className="min-w-0 truncate font-mono text-[10.5px] text-muted"
-            title={workspace}
-          >
-            {workspace}
+          <span className="min-w-0 max-w-[34vw] truncate text-[12px] text-muted">
+            {title}
           </span>
         </>
       ) : null}
 
-      <div className="no-drag ml-auto flex items-center gap-3">
-        {sessionActive ? (
-          <button
-            className="border border-line px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-muted transition-colors hover:border-line-strong hover:text-paper"
-            onClick={onCloseSession}
-            type="button"
+      <div className="no-drag ml-auto flex min-w-0 items-center gap-3">
+        {workspace ? (
+          <span
+            className="max-w-[46vw] truncate font-mono text-[10px] text-dim"
+            title={workspace}
           >
-            Close session
-          </button>
+            {workspace}
+          </span>
         ) : (
           <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-dim">
             Local · ACP
