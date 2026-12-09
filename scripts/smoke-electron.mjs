@@ -56,30 +56,26 @@ try {
 
   const state = await app.evaluate(({ BrowserWindow, nativeTheme }) => {
     const window = BrowserWindow.getAllWindows()[0]
-    let overlay = null
-    try {
-      overlay =
-        typeof window?.getTitleBarOverlay === 'function'
-          ? window.getTitleBarOverlay()
-          : null
-    } catch {
-      overlay = null
-    }
     return {
       platform: process.platform,
-      overlay,
+      overlayApi: typeof window?.setTitleBarOverlay === 'function',
       menuBarVisible: window?.isMenuBarVisible() ?? null,
+      windowVisible: window?.isVisible() ?? null,
       dark: nativeTheme.shouldUseDarkColors,
     }
   })
 
-  if (state.platform === 'win32' && !state.overlay) {
-    throw new Error('Windows title bar overlay is missing.')
+  if (state.platform === 'win32' && !state.overlayApi) {
+    throw new Error('Windows title bar overlay API is missing.')
   }
 
   await mkdir(join(root, 'dist', 'smoke'), { recursive: true })
   const screenshot = join(root, 'dist', 'smoke', `${state.platform}.png`)
   await page.screenshot({ path: screenshot })
+  await writeFile(
+    join(root, 'dist', 'smoke', `${state.platform}.json`),
+    `${JSON.stringify({ ...state, command, screenshot }, null, 2)}\n`,
+  )
 
   console.log(JSON.stringify({ ...state, command, screenshot }, null, 2))
 } finally {
