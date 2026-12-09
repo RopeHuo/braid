@@ -1,0 +1,89 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { _electron as electron } from 'playwright-core'
+
+const root = process.cwd()
+const mock = join(root, 'scripts', 'mock-agent.mjs')
+const require = createRequire(import.meta.url)
+const executablePath = require('electron')
+
+const userData = await mkdtemp(join(tmpdir(), 'braid-user-'))
+const workspace = await mkdtemp(join(tmpdir(), 'braid workspace '))
+
+let command = `node "${mock}" Smoke`
+if (process.platform === 'win32') {
+  const wrapper = join(workspace, 'mock agent.cmd')
+  await writeFile(wrapper, `@echo off\r\nnode "${mock}" %*\r\n`)
+  command = `"${wrapper}" Smoke`
+}
+
+const env = Object.fromEntries(
+  Object.entries(process.env).filter(([, value]) => value !== undefined),
+)
+
+let app
+try {
+  app = await electron.launch({
+    executablePath,
+    args: ['.'],
+    cwd: root,
+    env: { ...env, BRAID_USER_DATA: userData },
+  })
+
+  const page = await app.firstWindow()
+  await page.waitForLoadState('domcontentloaded')
+  await page.getByRole('button', { name: /Start conversation/ }).waitFor()
+
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await page.locator('#workspace').fill(workspace)
+  await page.locator('#agent').fill(command)
+  await page.getByRole('button', { name: /Start conversation/ }).click()
+
+  const composer = page.locator('textarea[aria-label="Message"]')
+  await composer.waitFor({ timeout: 30000 })
+  await composer.fill('Permission smoke')
+  await page.getByRole('button', { name: 'Send' }).click()
+
+  await page.getByRole('button', { name: 'Allow once' }).waitFor({
+    timeout: 30000,
+  })
+  await page.getByRole('button', { name: 'Allow once' }).click()
+  await page.getByText('[Mock Smoke] context=plain').waitFor({
+    timeout: 30000,
+  })
+
+  const state = await app.evaluate(({ BrowserWindow, nativeTheme }) => {
+    const window = BrowserWindow.getAllWindows()[0]
+    let overlay = null
+    try {
+      overlay =
+        typeof window?.getTitleBarOverlay === 'function'
+          ? window.getTitleBarOverlay()
+          : null
+    } catch {
+      overlay = null
+    }
+    return {
+      platform: process.platform,
+      overlay,
+      menuBarVisible: window?.isMenuBarVisible() ?? null,
+      dark: nativeTheme.shouldUseDarkColors,
+    }
+  })
+
+  if (state.platform === 'win32' && !state.overlay) {
+    throw new Error('Windows title bar overlay is missing.')
+  }
+
+  await mkdir(join(root, 'dist', 'smoke'), { recursive: true })
+  const screenshot = join(root, 'dist', 'smoke', `${state.platform}.png`)
+  await page.screenshot({ path: screenshot })
+
+  console.log(JSON.stringify({ ...state, command, screenshot }, null, 2))
+} finally {
+  await app?.close().catch(() => undefined)
+  await rm(userData, { recursive: true, force: true }).catch(() => undefined)
+  await rm(workspace, { recursive: true, force: true }).catch(() => undefined)
+}

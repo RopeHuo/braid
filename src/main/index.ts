@@ -25,6 +25,11 @@ import type {
 let mainWindow: BrowserWindow | null = null
 let manager: ConversationManager | null = null
 
+const userDataOverride = process.env['BRAID_USER_DATA']
+if (userDataOverride) {
+  app.setPath('userData', userDataOverride)
+}
+
 function windowBackground(): string {
   return nativeTheme.shouldUseDarkColors ? '#12110f' : '#f3efe6'
 }
