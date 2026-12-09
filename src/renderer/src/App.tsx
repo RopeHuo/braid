@@ -514,7 +514,10 @@ export default function App(): JSX.Element {
       />
 
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <TopBar title={view?.conversation.title ?? null} />
+        <TopBar
+          platform={bootstrap?.platform ?? 'darwin'}
+          title={view?.conversation.title ?? null}
+        />
 
         {!ready ? (
           <div className="flex min-h-0 flex-1 items-center justify-center px-8">

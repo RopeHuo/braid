@@ -122,6 +122,6 @@ export function Sidebar({
 }
 
 function workspaceLabel(workspace: string): string {
-  const parts = workspace.split('/').filter(Boolean)
+  const parts = workspace.split(/[\\/]+/).filter(Boolean)
   return parts[parts.length - 1] ?? workspace
 }

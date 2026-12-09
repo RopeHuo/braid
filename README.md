@@ -13,17 +13,21 @@ permission prompts, and session history.
 
 ## Download
 
-macOS Apple Silicon builds are attached to the
+Builds are attached to the
 [latest release](https://github.com/RopeHuo/braid/releases/latest):
-`Braid-<version>-arm64.dmg` (recommended) or `.zip`.
 
-The build is ad-hoc signed and not notarized yet. On first launch, right-click
-`Braid.app` → **Open** and confirm. If macOS still blocks it after copying to
-`/Applications`:
+- **macOS Apple Silicon:** `Braid-<version>-arm64.dmg` (recommended) or `.zip`.
+- **Windows x64:** `Braid-<version>-x64.exe` (installer) or `.zip` (portable).
+
+None of the builds are code-signed yet. On macOS, right-click `Braid.app` →
+**Open** and confirm. If macOS still blocks it after copying to `/Applications`:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/Braid.app
 ```
+
+On Windows, SmartScreen may warn on first launch: choose **More info** →
+**Run anyway**.
 
 Braid does not ship an agent. Install and authenticate one first (for example
 OpenCode), then type its ACP command on the start screen.
@@ -118,7 +122,7 @@ switches live when the OS theme changes.
 | --- | --- |
 | 0.0.1 | One window, one agent, one session. Send, stream, cancel, permission prompts. |
 | 0.1 | Conversations, multiple agents per conversation, local history, handoff, model selection. |
-| 0.2 | Rich tool rendering, plans, usage, auth flows, code highlighting. |
+| 0.2 | Windows x64 build, rich tool rendering, plans, usage. |
 | v1 | Auto-update, agent discovery, broader platform packaging. |
 
 ## Development
@@ -142,13 +146,14 @@ pnpm typecheck    # main, preload, renderer
 pnpm build        # typecheck + production bundles in out/
 pnpm start        # preview the production build
 pnpm dist:mac     # macOS arm64 DMG + zip in dist/
+pnpm dist:win     # Windows x64 installer + zip in dist/
 pnpm probe --cwd . -- opencode acp   # inspect any ACP agent
 pnpm mock Alpha   # a tiny ACP agent for switching/handoff checks
 ```
 
-Packaging is described in [docs/release.md](docs/release.md), including
-Developer ID signing, notarization, and the unsigned fallback for local test
-builds.
+Packaging is described in [docs/release.md](docs/release.md), including macOS
+Developer ID signing, notarization, Windows x64 installers, and the unsigned
+fallback for local test builds.
 
 The start screen remembers the last workspace and agent command locally.
 Conversations, turns, and agent bindings are stored under Electron's `userData`

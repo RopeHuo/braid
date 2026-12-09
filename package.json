@@ -1,6 +1,6 @@
 {
   "name": "braid",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "One surface for all your coding agents.",
   "main": "./out/main/index.js",
   "author": "RopeHuo",
@@ -20,10 +20,12 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "build": "pnpm typecheck && electron-vite build",
     "dist:mac": "pnpm build && electron-builder --mac --arm64 --publish never",
-    "dist:mac:notarized": "pnpm build && electron-builder --mac --arm64 --publish never -c.mac.notarize=true"
+    "dist:mac:notarized": "pnpm build && electron-builder --mac --arm64 --publish never -c.mac.notarize=true",
+    "dist:win": "pnpm build && electron-builder --win --x64 --publish never"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.13.2",
+    "cross-spawn": "^8.0.0",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "zod": "^4.6.7"

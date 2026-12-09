@@ -1,9 +1,10 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join } from 'node:path'
+import { delimiter, isAbsolute, join } from 'node:path'
 import { Readable, Writable } from 'node:stream'
+import type { ChildProcessWithoutNullStreams } from 'node:child_process'
+import { spawn as crossSpawn } from 'cross-spawn'
 import {
   client as createClientApp,
   ndJsonStream,
@@ -43,13 +44,20 @@ type ClientInfo = {
   version: string
 }
 
-const PATH_ADDITIONS = [
-  '/opt/homebrew/bin',
-  '/usr/local/bin',
-  join(homedir(), '.local', 'bin'),
-  join(homedir(), '.bun', 'bin'),
-  join(homedir(), '.cargo', 'bin'),
-]
+const PATH_ADDITIONS = process.platform === 'win32'
+  ? [
+      join(process.env['LOCALAPPDATA'] ?? join(homedir(), 'AppData', 'Local'), 'pnpm'),
+      join(process.env['APPDATA'] ?? join(homedir(), 'AppData', 'Roaming'), 'npm'),
+      join(homedir(), '.bun', 'bin'),
+      join(homedir(), '.cargo', 'bin'),
+    ]
+  : [
+      '/opt/homebrew/bin',
+      '/usr/local/bin',
+      join(homedir(), '.local', 'bin'),
+      join(homedir(), '.bun', 'bin'),
+      join(homedir(), '.cargo', 'bin'),
+    ]
 
 export class AcpSession {
   private child: ChildProcessWithoutNullStreams | null = null
@@ -89,11 +97,11 @@ export class AcpSession {
       this.handlers = handlers
       this.disposed = false
 
-      const child = spawn(command, args, {
+      const child = crossSpawn(command, args, {
         cwd,
         env: agentEnvironment(),
         stdio: ['pipe', 'pipe', 'pipe'],
-      })
+      }) as ChildProcessWithoutNullStreams
       this.child = child
 
       await new Promise<void>((resolve, reject) => {
@@ -416,11 +424,19 @@ export function readModelConfig(
 }
 
 function agentEnvironment(): NodeJS.ProcessEnv {
-  const path = [process.env.PATH, ...PATH_ADDITIONS].filter(Boolean).join(':')
-  return { ...process.env, PATH: path }
+  const key =
+    Object.keys(process.env).find((name) => name.toLowerCase() === 'path') ??
+    'PATH'
+  const parts = [process.env[key], ...PATH_ADDITIONS].filter(
+    (part): part is string => Boolean(part),
+  )
+  return { ...process.env, [key]: parts.join(delimiter) }
 }
 
-export function parseCommandInput(input: string): { command: string; args: string[] } {
+export function parseCommandInput(
+  input: string,
+  platform: NodeJS.Platform = process.platform,
+): { command: string; args: string[] } {
   const tokens: string[] = []
   let current = ''
   let quote: '"' | "'" | null = null
@@ -434,7 +450,8 @@ export function parseCommandInput(input: string): { command: string; args: strin
       escaped = false
       continue
     }
-    if (char === '\\' && quote !== "'") {
+    // Backslash is a path separator on Windows, not an escape character.
+    if (char === '\\' && platform !== 'win32' && quote !== "'") {
       escaped = true
       continue
     }
@@ -473,12 +490,15 @@ export function parseCommandInput(input: string): { command: string; args: strin
   }
 
   const [rawCommand, ...args] = tokens
-  return { command: expandHome(rawCommand!), args }
+  return { command: expandHome(rawCommand!, platform), args }
 }
 
-function expandHome(path: string): string {
+function expandHome(path: string, platform: NodeJS.Platform): string {
   if (path === '~') return homedir()
   if (path.startsWith('~/')) return join(homedir(), path.slice(2))
+  if (platform === 'win32' && path.startsWith('~\\')) {
+    return join(homedir(), path.slice(2))
+  }
   return path
 }
 

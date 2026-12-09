@@ -29,6 +29,10 @@ function windowBackground(): string {
   return nativeTheme.shouldUseDarkColors ? '#12110f' : '#f3efe6'
 }
 
+function windowSymbolColor(): string {
+  return nativeTheme.shouldUseDarkColors ? '#f2ece2' : '#191713'
+}
+
 function createWindow(): void {
   const window = new BrowserWindow({
     width: 1120,
@@ -37,8 +41,25 @@ function createWindow(): void {
     minHeight: 540,
     show: false,
     backgroundColor: windowBackground(),
-    titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 18, y: 18 },
+    titleBarStyle:
+      process.platform === 'darwin'
+        ? 'hiddenInset'
+        : process.platform === 'win32'
+          ? 'hidden'
+          : 'default',
+    autoHideMenuBar: process.platform === 'win32',
+    ...(process.platform === 'darwin'
+      ? { trafficLightPosition: { x: 18, y: 18 } }
+      : {}),
+    ...(process.platform === 'win32'
+      ? {
+          titleBarOverlay: {
+            color: windowBackground(),
+            symbolColor: windowSymbolColor(),
+            height: 52,
+          },
+        }
+      : {}),
     webPreferences: {
       preload: fileURLToPath(new URL('../preload/index.cjs', import.meta.url)),
       sandbox: true,
@@ -122,6 +143,13 @@ async function showConversationMenu(
   const view = await conversations.getConversation(conversationId)
   const { title, workspace } = view.conversation
 
+  const revealLabel =
+    process.platform === 'darwin'
+      ? 'Reveal Workspace in Finder'
+      : process.platform === 'win32'
+        ? 'Reveal in Explorer'
+        : 'Reveal in File Manager'
+
   const menu = Menu.buildFromTemplate([
     {
       label: 'Open',
@@ -133,7 +161,7 @@ async function showConversationMenu(
     },
     { type: 'separator' },
     {
-      label: 'Reveal Workspace in Finder',
+      label: revealLabel,
       click: () => {
         void shell.openPath(workspace)
       },
@@ -309,6 +337,10 @@ app.setAboutPanelOptions({
 app
   .whenReady()
   .then(async () => {
+    if (process.platform === 'win32') {
+      app.setAppUserModelId('com.ropehuo.braid')
+    }
+
     const store = new ConversationStore(join(app.getPath('userData'), 'braid'))
     const conversations = new ConversationManager(
       store,
@@ -326,6 +358,13 @@ app
       const background = windowBackground()
       for (const window of BrowserWindow.getAllWindows()) {
         window.setBackgroundColor(background)
+        if (process.platform === 'win32') {
+          window.setTitleBarOverlay({
+            color: background,
+            symbolColor: windowSymbolColor(),
+            height: 52,
+          })
+        }
       }
     })
 

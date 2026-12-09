@@ -1,19 +1,25 @@
 # Release
 
 Packaging uses [electron-builder](https://www.electron.build/). The macOS build
-target is Apple Silicon (`arm64`) and produces a DMG and a zip under `dist/`.
+target is Apple Silicon (`arm64`); the Windows build target is `x64`. Both
+produce an installer plus a zip under `dist/`.
 
 ## Build
 
 ```bash
 pnpm dist:mac              # ad-hoc signed when no Developer ID is installed
 pnpm dist:mac:notarized    # Developer ID signed and notarized
+pnpm dist:win              # Windows x64 installer and zip
 ```
 
 The `after-pack` hook detects a `Developer ID Application` identity. If one is
 present, it leaves signing to electron-builder. If none is present, it ad-hoc
 signs the bundle so the app still runs on Apple Silicon. `spctl` will reject an
 ad-hoc build until it is signed and notarized.
+
+Windows builds are not code-signed yet. `pnpm dist:win` cross-builds from macOS,
+and the `package-windows` GitHub workflow builds the same targets on
+`windows-latest`. The installer triggers SmartScreen on first launch.
 
 ## Signed and notarized build
 
@@ -52,15 +58,20 @@ xcrun stapler validate dist/Braid-0.1.1-arm64.dmg
 ## Upload
 
 ```bash
-VERSION=0.1.1
+VERSION=0.2.0
 
 gh release create "v$VERSION" \
   "dist/Braid-$VERSION-arm64.dmg" \
   "dist/Braid-$VERSION-arm64.zip" \
+  "dist/Braid-$VERSION-x64.exe" \
+  "dist/Braid-$VERSION-x64.zip" \
   --title "v$VERSION" \
   --notes-file "release-notes/v$VERSION.md" \
   --latest
 ```
+
+Windows artifacts can also be built by the `package-windows` workflow and
+downloaded with `gh run download <run-id> -n braid-windows-x64`.
 
 Never replace assets under an existing tag. Any change to the binaries gets a new
 patch version so a tag always maps to one build. Attach the matching `.blockmap`
@@ -76,5 +87,9 @@ Without a Developer ID, users must open the app explicitly after downloading:
   ```bash
   xattr -dr com.apple.quarantine /Applications/Braid.app
   ```
+
+On Windows, the unsigned installer triggers SmartScreen: choose **More info** →
+**Run anyway**. The portable zip does not install anything; extract it and run
+`Braid.exe`.
 
 Label these builds as unsigned test builds. Do not present them as notarized.
