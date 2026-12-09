@@ -10,7 +10,23 @@ permission prompts, and session history.
 > **Status: 0.1 — conversations.** One window, one local history, any agent.
 > Start with one ACP agent, then switch executors between turns. Braid keeps the
 > transcript, briefs a new agent, and gives a returning agent only what it missed.
-> Packaging comes later.
+
+## Download
+
+macOS Apple Silicon builds are attached to the
+[latest release](https://github.com/RopeHuo/braid/releases/latest):
+`Braid-<version>-arm64.dmg` (recommended) or `.zip`.
+
+The build is ad-hoc signed and not notarized yet. On first launch, right-click
+`Braid.app` → **Open** and confirm. If macOS still blocks it after copying to
+`/Applications`:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Braid.app
+```
+
+Braid does not ship an agent. Install and authenticate one first (for example
+OpenCode), then type its ACP command on the start screen.
 
 ## Why
 
@@ -103,7 +119,7 @@ switches live when the OS theme changes.
 | 0.0.1 | One window, one agent, one session. Send, stream, cancel, permission prompts. |
 | 0.1 | Conversations, multiple agents per conversation, local history, handoff, model selection. |
 | 0.2 | Rich tool rendering, plans, usage, auth flows, code highlighting. |
-| v1 | Packaged builds, auto-update, agent discovery. |
+| v1 | Auto-update, agent discovery, broader platform packaging. |
 
 ## Development
 
