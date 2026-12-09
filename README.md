@@ -119,12 +119,12 @@ session lives only as long as the window; there is no persistence yet.
 
 ## Compatibility
 
-ACP is the contract. **OpenCode is the first user and reference profile, not the
-definition of the product.** Braid stays capability-based so the next agent
-needs a profile, not a rewrite.
+**OpenCode is the first user and the behavioral baseline.** Other agents target
+the same versioned ACP profile; supersets are welcome, and OpenCode's known gaps
+are not requirements.
 
-See [docs/compatibility.md](docs/compatibility.md) for the current matrix, the
-probe workflow, and the agent onboarding checklist.
+See [docs/compatibility.md](docs/compatibility.md) for the current matrix,
+profile levels, the probe workflow, and the agent onboarding checklist.
 
 ## License
 
