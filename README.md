@@ -7,9 +7,10 @@ Braid is an open-source desktop app for coding agents. It speaks the
 agent can run inside one native window: streaming text, tool calls, plans,
 permission prompts, and session history.
 
-> **Status: 0.1 — conversations.** One window, one local history, any agent.
-> Start with one ACP agent, then switch executors between turns. Braid keeps the
-> transcript, briefs a new agent, and gives a returning agent only what it missed.
+> **Status: 0.2 — conversations, on macOS and Windows.** One window, one local
+> history, any agent. Start with one ACP agent, then switch executors between
+> turns. Braid keeps the transcript, briefs a new agent, and gives a returning
+> agent only what it missed.
 
 ## Download
 
@@ -122,8 +123,9 @@ switches live when the OS theme changes.
 | --- | --- |
 | 0.0.1 | One window, one agent, one session. Send, stream, cancel, permission prompts. |
 | 0.1 | Conversations, multiple agents per conversation, local history, handoff, model selection. |
-| 0.2 | Windows x64 build, rich tool rendering, plans, usage. |
-| v1 | Auto-update, agent discovery, broader platform packaging. |
+| 0.2 | Windows x64 support. |
+| 0.3 | Rich tool rendering, plans, usage, auth flows, code highlighting. |
+| v1 | Auto-update, agent discovery, broader platforms. |
 
 ## Development
 
