@@ -22,6 +22,7 @@
     "build": "pnpm typecheck && electron-vite build",
     "sparkle:rebuild": "electron-sparkle-updater rebuild --arch arm64",
     "verify:win-update": "node scripts/verify-windows-update.mjs",
+    "smoke:win-updater": "node scripts/smoke-windows-updater.mjs",
     "dist:mac": "pnpm sparkle:rebuild && pnpm build && electron-builder --mac --arm64 --publish never",
     "dist:mac:notarized": "pnpm sparkle:rebuild && pnpm build && electron-builder --mac --arm64 --publish never -c.mac.notarize=true",
     "release:mac": "pnpm dist:mac && node scripts/release-mac.mjs",

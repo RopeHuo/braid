@@ -41,6 +41,10 @@ jobs:
       - name: Verify update manifest
         run: pnpm verify:win-update
 
+      - name: Smoke packaged updater
+        run: pnpm smoke:win-updater
+        timeout-minutes: 3
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
