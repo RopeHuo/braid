@@ -1,9 +1,8 @@
 import type { JSX, ReactNode } from 'react'
 import type { ToolCallContent } from '@agentclientprotocol/sdk'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import type { Entry } from '../../../shared/transcript'
 import type { TurnView } from '../state/conversation'
+import { Markdown } from './Markdown'
 
 type TranscriptProps = {
   agentName: string
@@ -137,14 +136,7 @@ function EntryView({ entry }: { entry: Entry }): JSX.Element {
     case 'assistant':
       return (
         <article className="mb-9">
-          <div className={`markdown ${entry.streaming ? 'is-streaming' : ''}`}>
-            <ReactMarkdown
-              components={{ a: MarkdownLink }}
-              remarkPlugins={[remarkGfm]}
-            >
-              {entry.text}
-            </ReactMarkdown>
-          </div>
+          <Markdown streaming={entry.streaming}>{entry.text}</Markdown>
         </article>
       )
 
@@ -217,26 +209,6 @@ function Label({ children }: { children: ReactNode }): JSX.Element {
     <p className="mb-2 font-mono text-[9.5px] uppercase tracking-[0.2em] text-dim">
       {children}
     </p>
-  )
-}
-
-function MarkdownLink({
-  href,
-  children,
-}: {
-  href?: string
-  children?: ReactNode
-}): JSX.Element {
-  return (
-    <a
-      href={href}
-      onClick={(event) => {
-        event.preventDefault()
-        if (href) void window.braid.openExternal(href)
-      }}
-    >
-      {children}
-    </a>
   )
 }
 

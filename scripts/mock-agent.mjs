@@ -130,6 +130,19 @@ const app = agent({ name })
       },
     })
 
+    if (/\b(markdown|code)\b/i.test(request)) {
+      await client.notify('session/update', {
+        sessionId: params.sessionId,
+        update: {
+          sessionUpdate: 'agent_message_chunk',
+          content: {
+            type: 'text',
+            text: '\n\n```ts\nconst answer = 42\nconsole.log(`answer: ${answer}`)\n```\n',
+          },
+        },
+      })
+    }
+
     return { stopReason: 'end_turn' }
   })
 

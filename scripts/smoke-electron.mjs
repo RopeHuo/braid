@@ -34,6 +34,16 @@ try {
 
   const page = await app.firstWindow()
   await page.waitForLoadState('domcontentloaded')
+
+  const theme = process.env.BRAID_SMOKE_THEME === 'dark' ? 'dark' : 'light'
+  if (theme === 'dark') {
+    await app.evaluate(({ nativeTheme }) => {
+      nativeTheme.themeSource = 'dark'
+    })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.waitForTimeout(150)
+  }
+
   await page.getByRole('button', { name: /Start conversation/ }).waitFor()
 
   await page.getByRole('button', { name: 'Edit' }).click()
@@ -43,7 +53,7 @@ try {
 
   const composer = page.locator('textarea[aria-label="Message"]')
   await composer.waitFor({ timeout: 30000 })
-  await composer.fill('Permission smoke')
+  await composer.fill('Permission markdown smoke')
   await page.getByRole('button', { name: 'Send' }).click()
 
   await page.getByRole('button', { name: 'Allow once' }).waitFor({
@@ -53,6 +63,9 @@ try {
   await page.getByText('[Mock Smoke] context=plain').waitFor({
     timeout: 30000,
   })
+  await page.locator('.code-block').waitFor({ timeout: 30000 })
+  await page.locator('.code-block .hljs-keyword').first().waitFor()
+  await page.getByRole('button', { name: 'Copy code' }).waitFor()
 
   const state = await app.evaluate(({ BrowserWindow, nativeTheme }) => {
     const window = BrowserWindow.getAllWindows()[0]
@@ -70,14 +83,19 @@ try {
   }
 
   await mkdir(join(root, 'dist', 'smoke'), { recursive: true })
-  const screenshot = join(root, 'dist', 'smoke', `${state.platform}.png`)
+  const screenshot = join(
+    root,
+    'dist',
+    'smoke',
+    `${state.platform}${theme === 'dark' ? '-dark' : ''}.png`,
+  )
   await page.screenshot({ path: screenshot })
   await writeFile(
     join(root, 'dist', 'smoke', `${state.platform}.json`),
-    `${JSON.stringify({ ...state, command, screenshot }, null, 2)}\n`,
+    `${JSON.stringify({ ...state, theme, command, screenshot }, null, 2)}\n`,
   )
 
-  console.log(JSON.stringify({ ...state, command, screenshot }, null, 2))
+  console.log(JSON.stringify({ ...state, theme, command, screenshot }, null, 2))
 } finally {
   await app?.close().catch(() => undefined)
   await rm(userData, { recursive: true, force: true }).catch(() => undefined)
