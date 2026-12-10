@@ -70,8 +70,10 @@ publisher identity. If the GitHub account or release is compromised, a malicious
 `latest.yml` and installer could be served.
 
 `pnpm verify:win-update` checks that `dist/latest.yml` matches the installer.
-The `package-windows` workflow runs it and uploads `latest.yml` and the blockmap
-with the installer. The release script runs it again before publishing.
+The `package-windows` workflow runs it, launches the packaged app with a
+temporary `Uninstall Braid.exe` marker to exercise the updater initialization,
+and uploads `latest.yml` and the blockmap with the installer. The release script
+runs the manifest check again before publishing.
 
 The portable zip has no uninstaller, so Braid disables the updater there. Use
 the NSIS installer to receive updates.
