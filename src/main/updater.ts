@@ -110,7 +110,15 @@ async function initSparkle(): Promise<void> {
 
 async function initWindows(): Promise<void> {
   try {
-    const { autoUpdater } = await import('electron-updater')
+    const updaterModule = (await import('electron-updater')) as typeof import('electron-updater') & {
+      default?: typeof import('electron-updater')
+    }
+    // electron-updater exposes autoUpdater through a CJS getter, which Node's
+    // ESM interop does not turn into a named export.
+    const autoUpdater = (updaterModule.default ?? updaterModule).autoUpdater
+    if (!autoUpdater) {
+      throw new Error('electron-updater did not expose autoUpdater.')
+    }
     autoUpdater.autoDownload = true
     autoUpdater.autoInstallOnAppQuit = true
     autoUpdater.allowPrerelease = false
