@@ -108,6 +108,16 @@ the NSIS installer to receive updates.
    assets, `appcast.xml`, the Windows assets, and `latest.yml`, and marks it
    latest.
 
+   If you already recorded SHA256 values from the built files, publish those
+   exact files without rebuilding:
+
+   ```bash
+   node scripts/release-mac.mjs
+   ```
+
+   `pnpm release:mac` rebuilds the macOS app and changes its DMG hash, so only
+   use it before recording hashes.
+
 Never replace assets under an existing tag. Any binary change gets a new patch
 version so a tag always maps to one build.
 
