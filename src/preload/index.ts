@@ -15,6 +15,7 @@ import type {
   PromptRequest,
   PromptResult,
   SetModelRequest,
+  UpdateStatus,
 } from '../shared/types'
 
 function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
@@ -55,6 +56,15 @@ const api: BraidApi = {
     ipcRenderer.invoke('braid:cancel', conversationId) as Promise<void>,
   respondPermission: (decision: PermissionDecision) =>
     ipcRenderer.invoke('braid:permission-response', decision) as Promise<void>,
+
+  getUpdateStatus: () =>
+    ipcRenderer.invoke('braid:update-status') as Promise<UpdateStatus>,
+  checkForUpdates: () =>
+    ipcRenderer.invoke('braid:check-updates') as Promise<void>,
+  installUpdate: () =>
+    ipcRenderer.invoke('braid:install-update') as Promise<void>,
+  onUpdate: (listener: (status: UpdateStatus) => void) =>
+    subscribe('braid:update', listener),
 
   onEvent: (listener: (event: BraidEvent) => void) =>
     subscribe('braid:event', listener),

@@ -124,8 +124,8 @@ switches live when the OS theme changes.
 | 0.0.1 | One window, one agent, one session. Send, stream, cancel, permission prompts. |
 | 0.1 | Conversations, multiple agents per conversation, local history, handoff, model selection. |
 | 0.2 | Windows x64 support. |
-| 0.3 | Rich tool rendering, plans, usage, auth flows, code highlighting. |
-| v1 | Auto-update, agent discovery, broader platforms. |
+| 0.3 | Rich tool rendering, plans, usage, auth flows, code highlighting, macOS auto-update. |
+| v1 | Windows auto-update, agent discovery, broader platforms. |
 
 ## Development
 

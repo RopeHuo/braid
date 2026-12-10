@@ -6,6 +6,7 @@ import type {
   ConversationSummary,
   ConversationView,
   StoredBinding,
+  UpdateStatus,
 } from '../../shared/types'
 import { SessionView, type HandoffState } from './components/SessionView'
 import { Sidebar } from './components/Sidebar'
@@ -41,6 +42,7 @@ export default function App(): JSX.Element {
   const [createError, setCreateError] = useState<string | null>(null)
   const [command, setCommand] = useState(DEFAULT_COMMAND)
   const [cwd, setCwd] = useState('')
+  const [update, setUpdate] = useState<UpdateStatus>({ state: 'idle' })
 
   const activeIdRef = useRef<string | null>(null)
   const selectedAgentIdRef = useRef<string | null>(null)
@@ -88,7 +90,12 @@ export default function App(): JSX.Element {
       })
       .catch(() => {
         if (!live) return
-        setBootstrap({ home: '', platform: 'darwin', version: '0.1.0' })
+        setBootstrap({
+          home: '',
+          platform: 'darwin',
+          version: '0.1.0',
+          canUpdate: false,
+        })
         setReady(true)
         setShowStart(true)
       })
@@ -98,6 +105,24 @@ export default function App(): JSX.Element {
     }
     // Runs once on mount; openConversation only uses stable setters and window APIs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    let live = true
+    const unsubscribe = window.braid.onUpdate((next) => {
+      if (live) setUpdate(next)
+    })
+    void window.braid
+      .getUpdateStatus()
+      .then((next) => {
+        if (live) setUpdate(next)
+      })
+      .catch(() => undefined)
+
+    return () => {
+      live = false
+      unsubscribe()
+    }
   }, [])
 
   useEffect(() => {
@@ -506,11 +531,19 @@ export default function App(): JSX.Element {
     <div className="flex h-full bg-ink text-paper">
       <Sidebar
         activeId={activeId}
+        canUpdate={bootstrap?.canUpdate ?? false}
         conversations={summaries}
+        onCheckUpdates={() => {
+          void window.braid.checkForUpdates().catch(() => undefined)
+        }}
+        onInstallUpdate={() => {
+          void window.braid.installUpdate().catch(() => undefined)
+        }}
         onNew={startNew}
         onOpen={(id) => void openConversation(id)}
         platform={bootstrap?.platform ?? 'darwin'}
         runningIds={runningIds}
+        update={update}
       />
 
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">

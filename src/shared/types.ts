@@ -62,7 +62,22 @@ export type Bootstrap = {
   home: string
   platform: string
   version: string
+  canUpdate: boolean
 }
+
+export type UpdateStatus =
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'available'; version: string }
+  | {
+      state: 'downloading'
+      version: string
+      percent: number
+      phase: 'download' | 'apply'
+    }
+  | { state: 'downloaded'; version: string }
+  | { state: 'not-available' }
+  | { state: 'error'; message: string }
 
 // --- Conversation model ---------------------------------------------------
 
@@ -255,6 +270,11 @@ export type BraidApi = {
   prompt: (request: PromptRequest) => Promise<PromptResult>
   cancel: (conversationId: string) => Promise<void>
   respondPermission: (decision: PermissionDecision) => Promise<void>
+
+  getUpdateStatus: () => Promise<UpdateStatus>
+  checkForUpdates: () => Promise<void>
+  installUpdate: () => Promise<void>
+  onUpdate: (listener: (status: UpdateStatus) => void) => () => void
 
   onEvent: (listener: (event: BraidEvent) => void) => () => void
 }

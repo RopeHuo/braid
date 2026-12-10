@@ -1,6 +1,6 @@
 {
   "name": "braid",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "One surface for all your coding agents.",
   "main": "./out/main/index.js",
   "author": "RopeHuo",
@@ -20,13 +20,17 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "build": "pnpm typecheck && electron-vite build",
-    "dist:mac": "pnpm build && electron-builder --mac --arm64 --publish never",
-    "dist:mac:notarized": "pnpm build && electron-builder --mac --arm64 --publish never -c.mac.notarize=true",
+    "sparkle:rebuild": "electron-sparkle-updater rebuild --arch arm64",
+    "dist:mac": "pnpm sparkle:rebuild && pnpm build && electron-builder --mac --arm64 --publish never",
+    "dist:mac:notarized": "pnpm sparkle:rebuild && pnpm build && electron-builder --mac --arm64 --publish never -c.mac.notarize=true",
+    "release:mac": "pnpm dist:mac && node scripts/release-mac.mjs",
+    "release:mac:dry": "pnpm dist:mac && node scripts/release-mac.mjs --dry-run",
     "dist:win": "pnpm build && electron-builder --win --x64 --publish never"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.13.2",
     "cross-spawn": "^8.0.0",
+    "electron-sparkle-updater": "^0.5.3",
     "react-markdown": "^10.1.0",
     "rehype-highlight": "^7.0.2",
     "remark-gfm": "^4.0.1",

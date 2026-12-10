@@ -12,6 +12,12 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { ConversationManager } from './conversations'
 import { ConversationStore } from './store'
+import {
+  checkForUpdates,
+  getUpdateStatus,
+  initUpdater,
+  installUpdate,
+} from './updater'
 import type {
   BraidEvent,
   ConnectAgentRequest,
@@ -20,6 +26,7 @@ import type {
   PreviewHandoffRequest,
   PromptRequest,
   SetModelRequest,
+  UpdateStatus,
 } from '../shared/types'
 
 let mainWindow: BrowserWindow | null = null
@@ -127,6 +134,12 @@ function buildApplicationMenu(): void {
       label: 'Help',
       submenu: [
         {
+          label: 'Check for Updates…',
+          enabled: app.isPackaged,
+          click: () => checkForUpdates(true),
+        },
+        { type: 'separator' },
+        {
           label: 'Braid on GitHub',
           click: () => {
             void shell.openExternal('https://github.com/RopeHuo/braid')
@@ -210,6 +223,7 @@ function registerIpc(conversations: ConversationManager): void {
     home: app.getPath('home'),
     platform: process.platform,
     version: app.getVersion(),
+    canUpdate: app.isPackaged && process.platform === 'darwin',
   }))
 
   ipcMain.handle('braid:pick-workspace', async () => {
@@ -227,6 +241,10 @@ function registerIpc(conversations: ConversationManager): void {
     }
     await shell.openExternal(url)
   })
+
+  ipcMain.handle('braid:update-status', () => getUpdateStatus())
+  ipcMain.handle('braid:check-updates', () => checkForUpdates(true))
+  ipcMain.handle('braid:install-update', () => installUpdate())
 
   ipcMain.handle('braid:list-agents', () => conversations.listAgents())
   ipcMain.handle('braid:list-conversations', () => conversations.listConversations())
@@ -376,6 +394,7 @@ app
     buildApplicationMenu()
     registerIpc(conversations)
     createWindow()
+    void initUpdater((status: UpdateStatus) => send('braid:update', status))
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()

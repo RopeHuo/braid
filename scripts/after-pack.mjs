@@ -44,4 +44,8 @@ export default async function afterPack(context) {
     ],
     { stdio: 'inherit' },
   )
+
+  execFileSync('codesign', ['--verify', '--deep', '--strict', appPath], {
+    stdio: 'inherit',
+  })
 }

@@ -9,7 +9,11 @@ files:
   - out/**/*
   - node_modules/**/*
   - package.json
+  - '!**/node_modules/electron-sparkle-updater/native/vendor/**'
+  - '!**/node_modules/electron-sparkle-updater/native/sparkle-chain.tar.xz'
 asar: true
+asarUnpack:
+  - '**/node_modules/electron-sparkle-updater/native/build/Release/*.node'
 artifactName: Braid-${version}-${arch}.${ext}
 mac:
   category: public.app-category.developer-tools
@@ -20,6 +24,15 @@ mac:
   entitlements: packaging/entitlements.mac.plist
   entitlementsInherit: packaging/entitlements.mac.plist
   notarize: false
+  extraFiles:
+    - from: node_modules/electron-sparkle-updater/native/vendor/Sparkle.framework
+      to: Frameworks/Sparkle.framework
+  extendInfo:
+    SUFeedURL: https://github.com/RopeHuo/braid/releases/latest/download/appcast.xml
+    SUPublicEDKey: Q9U7ivkJcDDCeI18Y5k2eS9ddQRYnNyApUumOTBGCDQ=
+    SUEnableInstallerLauncherService: false
+    SUScheduledCheckInterval: 14400
+    SUDeltaChainHistory: 0
   target:
     - target: dmg
       arch:
@@ -29,6 +42,7 @@ mac:
         - arm64
 dmg:
   title: Braid ${version}
+  writeUpdateInfo: false
   contents:
     - x: 140
       y: 200
@@ -38,6 +52,8 @@ dmg:
       path: /Applications
 win:
   icon: packaging/icon.png
+  files:
+    - '!**/node_modules/electron-sparkle-updater/native/**'
   target:
     - target: nsis
       arch:

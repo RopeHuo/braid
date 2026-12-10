@@ -1,15 +1,20 @@
 import { useMemo, type JSX } from 'react'
-import type { ConversationSummary } from '../../../shared/types'
+import type { ConversationSummary, UpdateStatus } from '../../../shared/types'
 import { relativeTime } from '../lib/time'
 import { Mark } from './Mark'
+import { UpdateFooter } from './UpdateFooter'
 
 type SidebarProps = {
   conversations: ConversationSummary[]
   activeId: string | null
   runningIds: Set<string>
   platform: string
+  canUpdate: boolean
+  update: UpdateStatus
   onOpen: (id: string) => void
   onNew: () => void
+  onCheckUpdates: () => void
+  onInstallUpdate: () => void
 }
 
 export function Sidebar({
@@ -17,8 +22,12 @@ export function Sidebar({
   activeId,
   runningIds,
   platform,
+  canUpdate,
+  update,
   onOpen,
   onNew,
+  onCheckUpdates,
+  onInstallUpdate,
 }: SidebarProps): JSX.Element {
   const groups = useMemo(() => {
     const map = new Map<string, ConversationSummary[]>()
@@ -117,6 +126,14 @@ export function Sidebar({
           ))
         )}
       </div>
+
+      {canUpdate ? (
+        <UpdateFooter
+          onCheck={onCheckUpdates}
+          onInstall={onInstallUpdate}
+          status={update}
+        />
+      ) : null}
     </aside>
   )
 }
