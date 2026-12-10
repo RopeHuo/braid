@@ -96,6 +96,15 @@ if (dryRun) {
   process.exit(0)
 }
 
+execFileSync('git', ['fetch', 'origin', 'main'], { cwd: root, stdio: 'ignore' })
+const head = git(['rev-parse', 'HEAD'])
+const remote = git(['rev-parse', 'origin/main'])
+if (head !== remote) {
+  throw new Error(
+    'main is not pushed. Push the release commit before publishing so the tag points at it.',
+  )
+}
+
 const releaseExists = ghReleaseExists(tag)
 if (releaseExists) {
   console.log(`\nUploading assets to existing release ${tag}.`)
@@ -124,6 +133,8 @@ if (releaseExists) {
       tag,
       '--notes-file',
       releaseNotes,
+      '--target',
+      head,
       '--draft',
     ],
     { cwd: root, stdio: 'inherit' },
@@ -161,4 +172,8 @@ function ghReleaseExists(tag) {
   } catch {
     return false
   }
+}
+
+function git(args) {
+  return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
 }
