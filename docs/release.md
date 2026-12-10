@@ -72,10 +72,11 @@ sidebar. It installs on quit if the user does not restart immediately.
    pnpm release:mac
    ```
 
-   The script creates a draft release with the macOS assets and `appcast.xml`,
-   then publishes it as latest. If the release already exists (for example after
-   the Windows workflow uploaded its assets), it uploads the macOS assets and
-   appcast and marks the release latest.
+   The script refuses to publish unless `main` is pushed, so the tag points at
+   the release commit. It creates a draft release with the macOS assets and
+   `appcast.xml`, then publishes it as latest. If the release already exists
+   (for example after the Windows workflow uploaded its assets), it uploads the
+   macOS assets and appcast and marks the release latest.
 
 4. Windows assets: build them with the `package-windows` workflow, download the
    artifacts into `dist/`, and run `pnpm release:mac` so the release carries
