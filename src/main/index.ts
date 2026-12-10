@@ -354,7 +354,7 @@ app.setAboutPanelOptions({
   applicationVersion: app.getVersion(),
   version: app.getVersion(),
   copyright: 'MIT © RopeHuo',
-  credits: 'One surface for all your coding agents.',
+  credits: 'One history. Any agent.',
 })
 
 app

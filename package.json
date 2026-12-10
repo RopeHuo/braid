@@ -1,7 +1,7 @@
 {
   "name": "braid",
   "version": "0.3.0",
-  "description": "One surface for all your coding agents.",
+  "description": "One history. Any agent.",
   "main": "./out/main/index.js",
   "author": "RopeHuo",
   "license": "MIT",

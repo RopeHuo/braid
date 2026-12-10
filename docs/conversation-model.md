@@ -11,7 +11,7 @@ Braid, not the history the user sees.
 
 This is the product's core invariant:
 
-> One conversation. Any agent. Every turn is attributable.
+> One history. Any agent. Every turn is attributable.
 
 ## Why
 

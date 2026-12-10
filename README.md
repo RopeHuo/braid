@@ -1,6 +1,6 @@
 # Braid
 
-**One surface for all your coding agents.**
+**One history. Any agent.**
 
 Braid is an open-source desktop app for coding agents. It speaks the
 [Agent Client Protocol](https://agentclientprotocol.com) (ACP), so any compatible
