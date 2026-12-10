@@ -54,45 +54,74 @@ also carries the zip that Sparkle downloads. The app checks shortly after launch
 and every four hours, downloads in the background, and offers a restart in the
 sidebar. It installs on quit if the user does not restart immediately.
 
-### Publishing a macOS update
+## Windows updates
+
+Windows uses [`electron-updater`](https://www.electron.build/auto-update) with
+the NSIS installer. The app reads `app-update.yml` from its resources, checks the
+latest GitHub release, downloads the installer in the background, and offers a
+restart in the sidebar. If the user quits without restarting, it installs on
+quit.
+
+The release must carry `latest.yml` next to `Braid-<version>-x64.exe`. The
+manifest contains the installer's SHA-512 and size; `electron-updater` verifies
+both after download. It does not verify a publisher certificate because the
+builds are unsigned. This is integrity checking over HTTPS from GitHub, not
+publisher identity. If the GitHub account or release is compromised, a malicious
+`latest.yml` and installer could be served.
+
+`pnpm verify:win-update` checks that `dist/latest.yml` matches the installer.
+The `package-windows` workflow runs it and uploads `latest.yml` and the blockmap
+with the installer. The release script runs it again before publishing.
+
+The portable zip has no uninstaller, so Braid disables the updater there. Use
+the NSIS installer to receive updates.
+
+### Publishing a release
 
 1. Bump the version in `package.json` and write `release-notes/v<version>.md`.
-2. Dry run:
+2. Push `main`. The release script refuses to publish otherwise, so the tag
+   points at a pushed commit.
+3. Build the Windows assets with the `package-windows` workflow on `main`:
+
+   ```bash
+   gh workflow run package-windows.yml --ref main
+   ```
+
+   Download the `braid-windows-x64` artifact into `dist/`. It contains the
+   installer, the blockmap, `latest.yml`, and the portable zip.
+4. Dry run:
 
    ```bash
    pnpm release:mac:dry
    ```
 
-   This builds, fetches the previous appcast, generates and signs the new one,
-   and prints the assets without publishing.
-
-3. Publish:
+   This builds the macOS app, fetches the previous appcast, generates and signs
+   the new one, and prints every asset without publishing. It also verifies that
+   `latest.yml` matches the Windows installer.
+5. Publish:
 
    ```bash
    pnpm release:mac
    ```
 
-   The script refuses to publish unless `main` is pushed, so the tag points at
-   the release commit. It creates a draft release with the macOS assets and
-   `appcast.xml`, then publishes it as latest. If the release already exists
-   (for example after the Windows workflow uploaded its assets), it uploads the
-   macOS assets and appcast and marks the release latest.
-
-4. Windows assets: build them with the `package-windows` workflow, download the
-   artifacts into `dist/`, and run `pnpm release:mac` so the release carries
-   both platforms. The script includes `Braid-<version>-x64.exe` and
-   `Braid-<version>-x64.zip` when they are present.
+   The script builds macOS again, then creates a draft release with the macOS
+   assets, `appcast.xml`, the Windows assets, and `latest.yml`, and marks it
+   latest.
 
 Never replace assets under an existing tag. Any binary change gets a new patch
 version so a tag always maps to one build.
 
-### First Sparkle release
+### First auto-update release
 
-`0.3.0` is the first build with the updater. Users on `0.2.0` must install
-`0.3.0` manually once; after that, updates arrive in the app. The `appcast.xml`
-must be attached to the release; `pnpm release:mac` does that.
+macOS: `0.3.0` is the first build with Sparkle. Users on `0.2.0` must install
+`0.3.0` manually once.
 
-Windows auto-update is not wired yet; the updater UI is macOS-only for now.
+Windows: `0.4.0` is the first build with `electron-updater`. Users on `0.3.0`
+must install `0.4.0` manually once. The first real Windows update path is
+exercised by the next release after `0.4.0`.
+
+The release must include both `appcast.xml` and `latest.yml`; the release script
+adds them.
 
 ## Signed and notarized build
 
@@ -143,7 +172,8 @@ Without a Developer ID, users must open the app explicitly after downloading:
   ```
 
 On Windows, the unsigned installer triggers SmartScreen: choose **More info** →
-**Run anyway**. The portable zip does not install anything; extract it and run
-`Braid.exe`.
+**Run anyway**. The installed app updates in place. The portable zip does not
+install anything; extract it and run `Braid.exe`, and update it manually because
+Braid disables the updater when there is no uninstaller.
 
 Label these builds as unsigned test builds. Do not present them as notarized.

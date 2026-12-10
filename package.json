@@ -1,6 +1,6 @@
 {
   "name": "braid",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "One history. Any agent.",
   "main": "./out/main/index.js",
   "author": "RopeHuo",
@@ -21,6 +21,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "build": "pnpm typecheck && electron-vite build",
     "sparkle:rebuild": "electron-sparkle-updater rebuild --arch arm64",
+    "verify:win-update": "node scripts/verify-windows-update.mjs",
     "dist:mac": "pnpm sparkle:rebuild && pnpm build && electron-builder --mac --arm64 --publish never",
     "dist:mac:notarized": "pnpm sparkle:rebuild && pnpm build && electron-builder --mac --arm64 --publish never -c.mac.notarize=true",
     "release:mac": "pnpm dist:mac && node scripts/release-mac.mjs",
@@ -31,6 +32,7 @@
     "@agentclientprotocol/sdk": "^2.13.2",
     "cross-spawn": "^8.0.0",
     "electron-sparkle-updater": "^0.5.3",
+    "electron-updater": "^6.8.11",
     "react-markdown": "^10.1.0",
     "rehype-highlight": "^7.0.2",
     "remark-gfm": "^4.0.1",

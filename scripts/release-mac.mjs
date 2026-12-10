@@ -79,13 +79,30 @@ if (!xml.includes('sparkle:edSignature=')) {
 }
 
 const assets = [zip, dmg, appcast]
-for (const name of [
-  `Braid-${version}-x64.exe`,
-  `Braid-${version}-x64.zip`,
-]) {
-  const path = join(root, 'dist', name)
-  if (await exists(path)) assets.push(path)
+const windowsExe = join(root, 'dist', `Braid-${version}-x64.exe`)
+const windowsZip = join(root, 'dist', `Braid-${version}-x64.zip`)
+const windowsBlockmap = `${windowsExe}.blockmap`
+const latestYml = join(root, 'dist', 'latest.yml')
+
+if (await exists(windowsExe)) {
+  await mustExist(
+    latestYml,
+    'Download the Windows CI artifact (including latest.yml) into dist/.',
+  )
+  execFileSync('node', ['scripts/verify-windows-update.mjs'], {
+    cwd: root,
+    stdio: 'inherit',
+  })
+  assets.push(windowsExe)
+  if (await exists(windowsBlockmap)) assets.push(windowsBlockmap)
+  assets.push(latestYml)
+} else if (await exists(latestYml)) {
+  throw new Error(
+    'dist/latest.yml is present but the Windows installer is missing.',
+  )
 }
+
+if (await exists(windowsZip)) assets.push(windowsZip)
 
 console.log(`\nAppcast ready: ${appcast}`)
 console.log(`Feed URL: https://github.com/${repo}/releases/latest/download/appcast.xml`)

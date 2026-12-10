@@ -8,8 +8,9 @@ import {
   shell,
   type MenuItemConstructorOptions,
 } from 'electron'
+import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { ConversationManager } from './conversations'
 import { ConversationStore } from './store'
 import {
@@ -43,6 +44,15 @@ function windowBackground(): string {
 
 function windowSymbolColor(): string {
   return nativeTheme.shouldUseDarkColors ? '#f2ece2' : '#191713'
+}
+
+function updatesSupported(): boolean {
+  if (!app.isPackaged) return false
+  if (process.platform === 'darwin') return true
+  if (process.platform !== 'win32') return false
+
+  // The portable zip has no uninstaller. Only the NSIS install can update in place.
+  return existsSync(join(dirname(app.getPath('exe')), 'Uninstall Braid.exe'))
 }
 
 function createWindow(): void {
@@ -135,7 +145,7 @@ function buildApplicationMenu(): void {
       submenu: [
         {
           label: 'Check for Updates…',
-          enabled: app.isPackaged,
+          enabled: updatesSupported(),
           click: () => checkForUpdates(true),
         },
         { type: 'separator' },
@@ -223,7 +233,7 @@ function registerIpc(conversations: ConversationManager): void {
     home: app.getPath('home'),
     platform: process.platform,
     version: app.getVersion(),
-    canUpdate: app.isPackaged && process.platform === 'darwin',
+    canUpdate: updatesSupported(),
   }))
 
   ipcMain.handle('braid:pick-workspace', async () => {

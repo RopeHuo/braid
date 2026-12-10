@@ -7,7 +7,7 @@ Braid is an open-source desktop app for coding agents. It speaks the
 agent can run inside one native window: streaming text, tool calls, plans,
 permission prompts, and session history.
 
-> **Status: 0.3 — conversations, code highlighting, macOS auto-update, on macOS and Windows.** One window, one local
+> **Status: 0.4 — conversations, code highlighting, automatic updates on macOS and Windows.** One window, one local
 > history, any agent. Start with one ACP agent, then switch executors between
 > turns. Braid keeps the transcript, briefs a new agent, and gives a returning
 > agent only what it missed.
@@ -30,9 +30,11 @@ xattr -dr com.apple.quarantine /Applications/Braid.app
 On Windows, SmartScreen may warn on first launch: choose **More info** →
 **Run anyway**.
 
-**Updates:** starting with 0.3.0, the macOS app checks GitHub Releases and
-installs updates in place. If you are on 0.2.0, install 0.3.0 manually once;
-after that, updates arrive in the app.
+**Updates:** starting with 0.3.0 on macOS and 0.4.0 on Windows, the installed
+app checks GitHub Releases and installs updates in place. If you are on macOS
+0.2.0 or Windows 0.3.0, install this release manually once; after that, updates
+arrive in the app. The portable Windows zip does not update in place; use the
+installer.
 
 Braid does not ship an agent. Install and authenticate one first (for example
 OpenCode), then type its ACP command on the start screen.
@@ -57,6 +59,8 @@ be an IDE. It gives the agent a window, a transcript, and a human to ask.
   `session/request_permission`.
 - **Mac-native where it matters.** System appearance, native menus, context
   menus, and confirmation sheets, while the Strand surface stays Braid's own.
+- **Updates itself.** Sparkle on macOS, `electron-updater` on Windows; both
+  download in the background and verify the package before installing.
 - **Local by default.** The agent runs on your machine. Nothing is proxied
   through a server.
 

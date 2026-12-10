@@ -1,6 +1,10 @@
 appId: com.ropehuo.braid
 productName: Braid
 copyright: Copyright © 2026 RopeHuo
+publish:
+  provider: github
+  owner: RopeHuo
+  repo: braid
 afterPack: scripts/after-pack.mjs
 directories:
   output: dist
