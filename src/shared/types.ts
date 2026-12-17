@@ -32,9 +32,38 @@ export type ConnectResult = {
   resumed: boolean
 }
 
+export type UpsertContentBlock =
+  | { type: 'text'; text: string }
+  | { type: Exclude<string, 'text'>; [key: string]: unknown }
+
+export type MessageUpsertUpdate =
+  | {
+      sessionUpdate: 'user_message' | 'agent_message' | 'agent_thought'
+      messageId: string
+      content: UpsertContentBlock[]
+    }
+
+export type MessageRemovedUpdate = {
+  sessionUpdate: '_message_removed'
+  messageId: string
+  removed: number
+}
+
+export type PlanMarkdownUpdate = {
+  sessionUpdate: 'plan_markdown'
+  planId: string
+  content: string
+}
+
+export type BraidSessionUpdate =
+  | SessionUpdate
+  | MessageUpsertUpdate
+  | MessageRemovedUpdate
+  | PlanMarkdownUpdate
+
 export type SessionEvent = {
   sessionId: string
-  update: SessionUpdate
+  update: BraidSessionUpdate
 }
 
 export type PermissionPrompt = {
@@ -49,8 +78,10 @@ export type PermissionDecision = {
   optionId: string | null
 }
 
+export type StopReason = PromptResponse['stopReason'] | 'error'
+
 export type PromptResult = {
-  stopReason: PromptResponse['stopReason'] | null
+  stopReason: StopReason | null
 }
 
 export type AgentExit = {
@@ -117,8 +148,8 @@ export type StoredTurn = {
   modelId: string | null
   prompt: string
   handoff: string | null
-  events: SessionUpdate[]
-  stopReason: PromptResponse['stopReason'] | null
+  events: BraidSessionUpdate[]
+  stopReason: StopReason | null
   error: string | null
   startedAt: string
   finishedAt: string | null
@@ -186,7 +217,7 @@ export type TurnFinished = {
   conversationId: string
   turnId: string
   agentId: string
-  stopReason: PromptResponse['stopReason'] | null
+  stopReason: StopReason | null
   finishedAt: string
   error: string | null
 }
@@ -202,7 +233,7 @@ export type BraidEvent =
       conversationId: string
       turnId: string
       agentId: string
-      update: SessionUpdate
+      update: BraidSessionUpdate
     }
   | ({ type: 'turn-finished' } & TurnFinished)
   | ({ type: 'permission' } & PermissionEvent)

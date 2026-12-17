@@ -148,6 +148,10 @@ conversation model does not change.
 - `session/resume` is preferred for reattachment; `session/load` is used only to
   rebuild history, never to duplicate the transcript; otherwise a new session is
   created and briefed.
+- ACP v2 agents are negotiated first (falling back to v1 on a fresh
+  connection); v2 `session/resume` is used without history replay — Braid's own
+  stored transcript remains the history, and the agent session is the runtime
+  cache.
 - Authentication remains agent-owned and out of band. Braid surfaces failures and
   agent-provided instructions; it does not implement an OpenCode-specific login.
 - No `fs` or `terminal` client capabilities in 0.1.

@@ -108,22 +108,26 @@ request permission when the prompt contains "permission", and finishes a
 
 ## Client status
 
-Braid 0.1 supports:
+Braid 0.5 supports:
 
-- ACP v1 over newline-delimited JSON-RPC on stdio
+- ACP v2 first, then ACP v1 on a fresh connection, over newline-delimited
+  JSON-RPC on stdio (negotiated per agent at `initialize`; OpenCode currently
+  selects v1, AI-Zen selects v2)
 - text prompts and text/resource-link content
 - `session/request_permission`
-- `session/resume` / `session/load` when the agent supports them
+- `session/resume` / `session/load` when the agent supports them (v2 agents
+  resume without history replay; Braid keeps its own transcript)
 - session config options, including `category: "model"` selection
 - no `fs` or `terminal` capabilities
 - no auth flow; the agent must already be authenticated
 
 Conversations, turns, and agent binding metadata are stored locally as JSON.
 Not implemented yet: `session/list`, `session/close`, MCP server configuration,
-image prompts, and agent auth.
+image prompts, agent auth, elicitation, and v2 history replay.
 
 ## References
 
 - [ACP v1 specification](https://agentclientprotocol.com/protocol/v1/overview)
+- [ACP v2 (Preview) specification](https://agentclientprotocol.com/protocol/v2/overview)
 - [ACP Test Compatibility Kit](https://github.com/agentclientprotocol/acp-tck)
 - [ACP Registry](https://agentclientprotocol.com/get-started/registry)

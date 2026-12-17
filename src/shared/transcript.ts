@@ -7,6 +7,7 @@ import type {
   ToolKind,
   UsageUpdate,
 } from '@agentclientprotocol/sdk'
+import type { BraidSessionUpdate, MessageUpsertUpdate } from './types'
 
 export type Entry =
   | {
@@ -34,6 +35,7 @@ export type Entry =
       locations: ToolCallLocation[] | null
     }
   | { kind: 'plan'; id: string; entries: PlanEntry[] }
+  | { kind: 'plan'; id: string; markdown: string }
   | {
       kind: 'notice'
       id: string
@@ -52,7 +54,7 @@ export function createTranscript(): Transcript {
   return { entries: [], nextId: 1, usage: null }
 }
 
-export function replayTranscript(updates: SessionUpdate[]): Transcript {
+export function replayTranscript(updates: BraidSessionUpdate[]): Transcript {
   let state = createTranscript()
   for (const update of updates) {
     state = applyTranscriptUpdate(state, update)
@@ -62,7 +64,7 @@ export function replayTranscript(updates: SessionUpdate[]): Transcript {
 
 export function applyTranscriptUpdate(
   state: Transcript,
-  update: SessionUpdate,
+  update: BraidSessionUpdate,
 ): Transcript {
   switch (update.sessionUpdate) {
     case 'agent_message_chunk':
@@ -70,6 +72,18 @@ export function applyTranscriptUpdate(
 
     case 'agent_thought_chunk':
       return appendChunk(state, 'thought', update)
+
+    case 'agent_message':
+      return upsertText(state, 'assistant', update)
+
+    case 'agent_thought':
+      return upsertText(state, 'thought', update)
+
+    case 'user_message':
+      return state
+
+    case '_message_removed':
+      return removeSpan(state, update.messageId, update.removed)
 
     case 'tool_call': {
       const existing = state.entries.findIndex(
@@ -114,18 +128,22 @@ export function applyTranscriptUpdate(
       return { ...state, entries }
     }
 
-    case 'plan': {
-      const index = state.entries.findIndex((entry) => entry.kind === 'plan')
-      const entries = [...state.entries]
-      const plan: Entry = { kind: 'plan', id: nextId(state), entries: update.entries }
-      if (index >= 0) {
-        plan.id = state.entries[index]!.id
-        entries[index] = plan
-        return { ...state, entries }
-      }
-      entries.push(plan)
-      return { ...state, entries, nextId: state.nextId + 1 }
+    case 'plan':
+      return setPlanEntries(state, update.entries)
+
+    case 'plan_update': {
+      const entries = (update as { plan?: { entries?: PlanEntry[] } }).plan?.entries
+      return entries ? setPlanEntries(state, entries) : state
     }
+
+    case 'plan_markdown':
+      return setPlanMarkdown(state, update.content)
+
+    case 'plan_removed':
+      return {
+        ...state,
+        entries: state.entries.filter((entry) => entry.kind !== 'plan'),
+      }
 
     case 'notice':
       return {
@@ -160,6 +178,95 @@ export function applyTranscriptUpdate(
 
 export function closeTranscriptStreams(state: Transcript): Transcript {
   return { ...state, entries: closeStreams(state.entries) }
+}
+
+function upsertText(
+  state: Transcript,
+  kind: 'assistant' | 'thought',
+  update: MessageUpsertUpdate,
+): Transcript {
+  const text = update.content
+    .filter((block) => block.type === 'text')
+    .map((block) => (block as { text: string }).text)
+    .join('')
+
+  let index = -1
+  for (let i = state.entries.length - 1; i >= 0; i -= 1) {
+    const entry = state.entries[i]
+    if (!entry || (entry.kind !== 'assistant' && entry.kind !== 'thought')) continue
+    if (entry.kind !== kind) continue
+    if (entry.messageId === update.messageId) {
+      index = i
+      break
+    }
+  }
+
+  if (index >= 0) {
+    const current = state.entries[index]
+    if (!current || (current.kind !== 'assistant' && current.kind !== 'thought')) {
+      return state
+    }
+    const entries = [...state.entries]
+    entries[index] = { ...current, text }
+    return { ...state, entries }
+  }
+
+  if (!text) return state
+  const entries = closeStreams(state.entries)
+  entries.push({
+    kind,
+    id: nextId(state),
+    messageId: update.messageId,
+    text,
+    streaming: true,
+  })
+  return { ...state, entries, nextId: state.nextId + 1 }
+}
+
+function removeSpan(state: Transcript, messageId: string, removed: number): Transcript {
+  const index = state.entries.findIndex(
+    (entry) =>
+      (entry.kind === 'assistant' || entry.kind === 'thought') &&
+      entry.messageId === messageId,
+  )
+  if (index < 0) return state
+  const count = Math.max(0, Math.floor(removed))
+  return {
+    ...state,
+    entries: [
+      ...state.entries.slice(0, index),
+      ...state.entries.slice(index + count),
+    ],
+  }
+}
+
+function setPlanEntries(state: Transcript, planEntries: PlanEntry[]): Transcript {
+  const index = state.entries.findIndex((entry) => entry.kind === 'plan')
+  const entries = [...state.entries]
+  const plan: Entry = { kind: 'plan', id: nextId(state), entries: planEntries }
+  if (index >= 0) {
+    plan.id = state.entries[index]!.id
+    entries[index] = plan
+    return { ...state, entries }
+  }
+  entries.push(plan)
+  return { ...state, entries, nextId: state.nextId + 1 }
+}
+
+function setPlanMarkdown(state: Transcript, markdown: string): Transcript {
+  const index = state.entries.findIndex((entry) => entry.kind === 'plan')
+  const entries = [...state.entries]
+  const plan: Entry = {
+    kind: 'plan',
+    id: index >= 0 ? state.entries[index]!.id : nextId(state),
+    markdown,
+  }
+  if (index >= 0) {
+    entries[index] = plan
+    return { ...state, entries }
+  }
+  entries.push(plan)
+  return { ...state, entries, nextId: state.nextId + 1 }
 }
 
 function appendChunk(

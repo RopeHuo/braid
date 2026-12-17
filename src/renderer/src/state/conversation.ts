@@ -1,5 +1,10 @@
-import type { PromptResponse, SessionUpdate, UsageUpdate } from '@agentclientprotocol/sdk'
-import type { PermissionEvent, StoredTurn } from '../../../shared/types'
+import type { UsageUpdate } from '@agentclientprotocol/sdk'
+import type {
+  BraidSessionUpdate,
+  PermissionEvent,
+  StopReason,
+  StoredTurn,
+} from '../../../shared/types'
 import {
   applyTranscriptUpdate,
   closeTranscriptStreams,
@@ -18,7 +23,7 @@ export type TurnView = {
   handoff: string | null
   startedAt: string
   finishedAt: string | null
-  stopReason: PromptResponse['stopReason'] | null
+  stopReason: StopReason | null
   error: string | null
   usage: UsageUpdate | null
   entries: Entry[]
@@ -48,11 +53,11 @@ export type ConversationAction =
       permissions: PermissionEvent[]
     }
   | { type: 'turn-started'; turn: StoredTurn }
-  | { type: 'turn-update'; turnId: string; update: SessionUpdate }
+  | { type: 'turn-update'; turnId: string; update: BraidSessionUpdate }
   | {
       type: 'turn-finished'
       turnId: string
-      stopReason: PromptResponse['stopReason'] | null
+      stopReason: StopReason | null
       finishedAt: string
       error: string | null
     }
@@ -180,7 +185,7 @@ function turnFromStored(turn: StoredTurn): TurnView {
 function applyTurnUpdate(
   turn: TurnView,
   turnId: string,
-  update: SessionUpdate,
+  update: BraidSessionUpdate,
 ): TurnView {
   if (turn.id !== turnId) return turn
   const transcript = applyTranscriptUpdate(

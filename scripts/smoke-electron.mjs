@@ -13,7 +13,9 @@ const userData = await mkdtemp(join(tmpdir(), 'braid-user-'))
 const workspace = await mkdtemp(join(tmpdir(), 'braid workspace '))
 
 let command = `node "${mock}" Smoke`
-if (process.platform === 'win32') {
+if (process.env.BRAID_SMOKE_AGENT_COMMAND) {
+  command = process.env.BRAID_SMOKE_AGENT_COMMAND
+} else if (process.platform === 'win32') {
   const wrapper = join(workspace, 'mock agent.cmd')
   await writeFile(wrapper, `@echo off\r\nnode "${mock}" %*\r\n`)
   command = `"${wrapper}" Smoke`

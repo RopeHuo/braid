@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import type { SessionUpdate, ToolCallContent } from '@agentclientprotocol/sdk'
+import type { ToolCallContent } from '@agentclientprotocol/sdk'
 import type {
   AgentProfile,
+  BraidSessionUpdate,
   AgentRuntime,
   AgentStatus,
   BraidEvent,
@@ -52,6 +53,7 @@ type RuntimeRecord = {
   record: ConversationRecord
   bindings: Map<string, Binding>
   running: { turn: StoredTurn; agentId: string } | null
+  cancelRequested: boolean
   permissions: PermissionEvent[]
   saveTimer: NodeJS.Timeout | null
   disposed: boolean
@@ -210,6 +212,8 @@ export class ConversationManager {
 
     const runtime = await this.ensureRuntime(request.conversationId)
     if (runtime.running) throw new Error('A turn is already running in this conversation.')
+    const cancelAtStart = runtime.cancelRequested
+    runtime.cancelRequested = false
 
     const profile = await this.requireProfile(request.agentId)
     this.ensureBinding(runtime, profile.id)
@@ -274,7 +278,12 @@ export class ConversationManager {
     await this.store.saveConversation(runtime.record)
 
     try {
-      const result = await binding.acp.prompt(composePrompt(context, text))
+      const promptPromise = binding.acp.prompt(composePrompt(context, text), turn.id)
+      if (cancelAtStart || runtime.cancelRequested) {
+        runtime.cancelRequested = false
+        void binding.acp.cancel().catch(() => undefined)
+      }
+      const result = await promptPromise
       turn.stopReason = result.stopReason
     } catch (error) {
       turn.error = errorMessage(error)
@@ -320,7 +329,13 @@ export class ConversationManager {
 
   async cancel(conversationId: string): Promise<void> {
     const runtime = this.runtimes.get(conversationId)
-    if (!runtime?.running) return
+    if (!runtime) return
+    if (!runtime.running) {
+      // The turn is not registered yet (prompt still in flight); remember the
+      // request and apply it as soon as the prompt starts.
+      runtime.cancelRequested = true
+      return
+    }
     const binding = runtime.bindings.get(runtime.running.agentId)
     await binding?.acp?.cancel()
   }
@@ -415,6 +430,7 @@ export class ConversationManager {
       record,
       bindings,
       running: null,
+      cancelRequested: false,
       permissions: [],
       saveTimer: null,
       disposed: false,
@@ -729,7 +745,7 @@ export class ConversationManager {
 
 const TOOL_TEXT_LIMIT = 24_000
 
-function pruneUpdate(update: SessionUpdate): SessionUpdate {
+function pruneUpdate(update: BraidSessionUpdate): BraidSessionUpdate {
   if (
     update.sessionUpdate !== 'tool_call' &&
     update.sessionUpdate !== 'tool_call_update'

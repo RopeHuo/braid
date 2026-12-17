@@ -7,7 +7,7 @@ Braid is an open-source desktop app for coding agents. It speaks the
 agent can run inside one native window: streaming text, tool calls, plans,
 permission prompts, and session history.
 
-> **Status: 0.4 — conversations, code highlighting, automatic updates on macOS and Windows.** One window, one local
+> **Status: 0.5 — conversations, ACP v1 and v2 agents, automatic updates on macOS and Windows.** One window, one local
 > history, any agent. Start with one ACP agent, then switch executors between
 > turns. Braid keeps the transcript, briefs a new agent, and gives a returning
 > agent only what it missed.
@@ -54,9 +54,9 @@ be an IDE. It gives the agent a window, a transcript, and a human to ask.
   rendered as interface, not as text.
 - **One conversation, any agent.** Switch executors between turns; the transcript
   and task context stay in one place.
-- **An ACP client.** Braid launches the agent, negotiates capabilities, sends
-  prompts, consumes `session/update` events, and answers
-  `session/request_permission`.
+- **An ACP client.** Braid launches the agent, negotiates ACP v2 first and
+  falls back to v1 on a fresh connection, sends prompts, consumes
+  `session/update` events, and answers `session/request_permission`.
 - **Mac-native where it matters.** System appearance, native menus, context
   menus, and confirmation sheets, while the Strand surface stays Braid's own.
 - **Updates itself.** Sparkle on macOS, `electron-updater` on Windows; both
@@ -121,7 +121,7 @@ switches live when the OS theme changes.
 | UI | React 19 + TypeScript 7 |
 | Styling | Tailwind CSS v4 |
 | State | `useReducer` over the ACP event stream |
-| Transport | ACP v1 — JSON-RPC 2.0 over stdio |
+| Transport | ACP v1/v2 — JSON-RPC 2.0 over stdio, negotiated per agent |
 | Protocol | `@agentclientprotocol/sdk` |
 | Markdown | react-markdown + GFM |
 
@@ -133,7 +133,9 @@ switches live when the OS theme changes.
 | 0.1 | Conversations, multiple agents per conversation, local history, handoff, model selection. |
 | 0.2 | Windows x64 support. |
 | 0.3 | Rich tool rendering, plans, usage, auth flows, code highlighting, macOS auto-update. |
-| v1 | Windows auto-update, agent discovery, broader platforms. |
+| 0.4 | Windows auto-update. |
+| 0.5 | ACP v2 support alongside v1, negotiated per agent. |
+| v1 | Agent discovery, broader platforms. |
 
 ## Development
 
@@ -157,8 +159,9 @@ pnpm build        # typecheck + production bundles in out/
 pnpm start        # preview the production build
 pnpm dist:mac     # macOS arm64 DMG + zip in dist/
 pnpm dist:win     # Windows x64 installer + zip in dist/
-pnpm probe --cwd . -- opencode acp   # inspect any ACP agent
-pnpm mock Alpha   # a tiny ACP agent for switching/handoff checks
+pnpm probe --cwd . -- opencode acp   # inspect any ACP v1 or v2 agent
+pnpm mock Alpha   # tiny ACP v1 agent for switching/handoff checks
+pnpm mock:v2 Alpha   # the same mock speaking ACP v2
 ```
 
 Packaging is described in [docs/release.md](docs/release.md), including macOS

@@ -6,17 +6,22 @@
  *   pnpm probe --cwd . --prompt "Say hello" -- opencode acp
  *   pnpm probe --json -- opencode acp
  *
- * The probe speaks ACP directly. It does not use Braid's UI or store.
+ * The probe speaks ACP directly, trying v2 first and falling back to v1 on a
+ * fresh connection. It does not use Braid's UI or store.
  */
 import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { Readable, Writable } from 'node:stream'
 import {
-  client,
-  ndJsonStream,
-  PROTOCOL_VERSION,
+  client as clientV1,
+  ndJsonStream as ndJsonStreamV1,
 } from '@agentclientprotocol/sdk'
+import {
+  client as clientV2,
+  methods as methodsV2,
+  ndJsonStream as ndJsonStreamV2,
+} from '@agentclientprotocol/sdk/experimental/v2'
 
 const PATH_ADDITIONS = [
   '/opt/homebrew/bin',
@@ -25,6 +30,8 @@ const PATH_ADDITIONS = [
   join(homedir(), '.bun', 'bin'),
   join(homedir(), '.cargo', 'bin'),
 ]
+
+const INITIALIZE_TIMEOUT_MS = 15_000
 
 function usage() {
   console.error(`Usage:
@@ -98,7 +105,24 @@ function errorMessage(error) {
   return typeof error === 'string' ? error : JSON.stringify(error)
 }
 
-function capabilities(agentCapabilities = {}) {
+function withTimeout(promise, ms, message) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms)
+    timer.unref()
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error) => {
+        clearTimeout(timer)
+        reject(error)
+      },
+    )
+  })
+}
+
+function capabilitiesV1(agentCapabilities = {}) {
   const prompt = agentCapabilities.promptCapabilities ?? {}
   const mcp = agentCapabilities.mcpCapabilities ?? {}
   const session = agentCapabilities.sessionCapabilities ?? {}
@@ -117,6 +141,29 @@ function capabilities(agentCapabilities = {}) {
     },
     session: Object.keys(session).sort(),
     auth: Object.keys(agentCapabilities.auth ?? {}).sort(),
+  }
+}
+
+function capabilitiesV2(capabilities = {}) {
+  const session = capabilities.session ?? {}
+  const prompt = session.prompt ?? {}
+  const mcp = session.mcp ?? {}
+  return {
+    loadSession: false,
+    resumeSession: session !== null && typeof session === 'object',
+    prompt: {
+      text: true,
+      resourceLink: true,
+      image: Boolean(prompt.image),
+      audio: Boolean(prompt.audio),
+      embeddedContext: Boolean(prompt.embeddedContext),
+    },
+    mcp: {
+      http: Boolean(mcp.http),
+      sse: false,
+    },
+    session: Object.keys(session).sort(),
+    auth: Object.keys(capabilities.auth ?? {}).sort(),
   }
 }
 
@@ -160,7 +207,9 @@ function printCapabilities(report) {
 
 function readSessionSummary(response) {
   const configOptions = response.configOptions ?? []
-  const model = configOptions.find((option) => option.id === 'model')
+  const model = configOptions.find(
+    (option) => option.id === 'model' || option.configId === 'model' || option.category === 'model',
+  )
   return {
     sessionId: response.sessionId,
     model: model?.currentValue ?? null,
@@ -168,13 +217,7 @@ function readSessionSummary(response) {
   }
 }
 
-async function main() {
-  const options = parseArgs(process.argv.slice(2))
-
-  if (!isAbsolute(options.cwd)) {
-    throw new Error(`--cwd must be absolute: ${options.cwd}`)
-  }
-
+async function probeOnce(options, version) {
   const child = spawn(options.command, options.args, {
     cwd: options.cwd,
     env: agentEnvironment(),
@@ -199,6 +242,13 @@ async function main() {
     }
   })
 
+  const timer = setTimeout(() => {
+    console.error(`Probe timed out after ${options.timeout}ms.`)
+    child.kill('SIGTERM')
+    process.exit(1)
+  }, options.timeout)
+  timer.unref()
+
   const report = {
     probe: 'braid',
     date: new Date().toISOString(),
@@ -212,49 +262,90 @@ async function main() {
   }
 
   const updateCounts = {}
-  let assistantText = ''
+  let chunkText = ''
+  const upsertTextById = new Map()
+  let idleResolve = null
+  const idlePromise = new Promise((resolve) => {
+    idleResolve = resolve
+  })
 
-  const connection = client({ name: 'braid-probe' })
-    .onNotification('session/update', ({ params }) => {
-      const kind = params.update.sessionUpdate
-      updateCounts[kind] = (updateCounts[kind] ?? 0) + 1
-      if (kind === 'agent_message_chunk' && params.update.content.type === 'text') {
-        assistantText += params.update.content.text
-      }
-    })
-    .onRequest('session/request_permission', () => {
-      return { outcome: { outcome: 'cancelled' } }
-    })
-    .connect(
-      ndJsonStream(
-        Writable.toWeb(child.stdin),
-        Readable.toWeb(child.stdout),
-      ),
-    )
+  const onUpdate = ({ params }) => {
+    const kind = params.update.sessionUpdate
+    updateCounts[kind] = (updateCounts[kind] ?? 0) + 1
+    if (kind === 'agent_message_chunk' && params.update.content?.type === 'text') {
+      chunkText += params.update.content.text
+    }
+    if (kind === 'agent_message' && Array.isArray(params.update.content)) {
+      const text = params.update.content
+        .filter((block) => block.type === 'text')
+        .map((block) => block.text)
+        .join('')
+      if (params.update.messageId) upsertTextById.set(params.update.messageId, text)
+    }
+    if (kind === 'state_update' && params.update.state === 'idle') {
+      idleResolve?.(params.update.stopReason ?? 'end_turn')
+    }
+  }
+  const onPermission = () => ({ outcome: { outcome: 'cancelled' } })
 
-  const timer = setTimeout(() => {
-    console.error(`Probe timed out after ${options.timeout}ms.`)
-    child.kill('SIGTERM')
-    process.exit(1)
-  }, options.timeout)
-  timer.unref()
+  const stream =
+    version === 2
+      ? ndJsonStreamV2(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout))
+      : ndJsonStreamV1(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout))
+  const connection =
+    version === 2
+      ? clientV2({ name: 'braid-probe' })
+          .onNotification(methodsV2.client.session.update, onUpdate)
+          .onRequest(methodsV2.client.session.requestPermission, onPermission)
+          .connect(stream)
+      : clientV1({ name: 'braid-probe' })
+          .onNotification('session/update', onUpdate)
+          .onRequest('session/request_permission', onPermission)
+          .connect(stream)
 
   try {
-    const initialized = await connection.agent.request('initialize', {
-      protocolVersion: PROTOCOL_VERSION,
-      clientCapabilities: {
-        fs: { readTextFile: false, writeTextFile: false },
-        terminal: false,
-      },
-      clientInfo: { name: 'braid-probe', title: 'Braid Probe', version: '0.0.1' },
-    })
+    const initialized = await withTimeout(
+      connection.agent.request(
+        'initialize',
+        version === 2
+          ? {
+              protocolVersion: 2,
+              capabilities: {},
+              info: { name: 'braid-probe', title: 'Braid Probe', version: '0.0.1' },
+            }
+          : {
+              protocolVersion: 1,
+              clientCapabilities: {
+                fs: { readTextFile: false, writeTextFile: false },
+                terminal: false,
+              },
+              clientInfo: { name: 'braid-probe', title: 'Braid Probe', version: '0.0.1' },
+            },
+      ),
+      INITIALIZE_TIMEOUT_MS,
+      `ACP v${version} initialize timed out.`,
+    )
 
     report.protocolVersion = initialized.protocolVersion
-    report.agent = {
-      name: initialized.agentInfo?.name ?? null,
-      title: initialized.agentInfo?.title ?? null,
-      version: initialized.agentInfo?.version ?? null,
-      capabilities: capabilities(initialized.agentCapabilities),
+    if (version === 2) {
+      report.agent = {
+        name: initialized.info?.name ?? null,
+        title: initialized.info?.title ?? null,
+        version: initialized.info?.version ?? null,
+        capabilities: capabilitiesV2(initialized.capabilities),
+      }
+    } else {
+      report.agent = {
+        name: initialized.agentInfo?.name ?? null,
+        title: initialized.agentInfo?.title ?? null,
+        version: initialized.agentInfo?.version ?? null,
+        capabilities: capabilitiesV1(initialized.agentCapabilities),
+      }
+      if (initialized.protocolVersion !== 1) {
+        throw new Error(
+          `Agent speaks ACP v${initialized.protocolVersion}; probe speaks v1 on this attempt.`,
+        )
+      }
     }
     report.authMethods = (initialized.authMethods ?? []).map((method) => ({
       id: method.id,
@@ -262,12 +353,6 @@ async function main() {
       type: method.type ?? 'agent',
       description: method.description ?? null,
     }))
-
-    if (initialized.protocolVersion !== PROTOCOL_VERSION) {
-      throw new Error(
-        `Agent speaks ACP v${initialized.protocolVersion}; probe speaks v${PROTOCOL_VERSION}.`,
-      )
-    }
 
     const session = await connection.agent.request('session/new', {
       cwd: options.cwd,
@@ -280,25 +365,67 @@ async function main() {
         sessionId: session.sessionId,
         prompt: [{ type: 'text', text: options.prompt }],
       })
+      const stopReason =
+        version === 2
+          ? await withTimeout(
+              idlePromise,
+              options.timeout,
+              'Timed out waiting for the idle state_update.',
+            )
+          : response.stopReason
       report.prompt = {
-        stopReason: response.stopReason,
+        stopReason,
         updates: updateCounts,
-        text: assistantText,
+        text: chunkText || [...upsertTextById.values()].join(''),
       }
     }
 
-    if (initialized.agentCapabilities?.sessionCapabilities?.close) {
+    const canClose =
+      version === 2
+        ? initialized.capabilities?.session != null
+        : initialized.agentCapabilities?.sessionCapabilities?.close
+    if (canClose) {
       await connection.agent
         .request('session/close', { sessionId: session.sessionId })
         .catch(() => undefined)
     }
   } catch (error) {
     const logs = stderrTail.slice(-6).join('\n')
-    throw new Error(logs ? `${errorMessage(error)}\n\n${logs}` : errorMessage(error))
+    const wrapped = new Error(logs ? `${errorMessage(error)}\n\n${logs}` : errorMessage(error))
+    wrapped.stderrTail = stderrTail
+    throw wrapped
   } finally {
     clearTimeout(timer)
+    try {
+      connection.close()
+    } catch {}
     child.kill('SIGTERM')
     setTimeout(() => child.kill('SIGKILL'), 1500).unref()
+  }
+
+  return report
+}
+
+async function main() {
+  const options = parseArgs(process.argv.slice(2))
+
+  if (!isAbsolute(options.cwd)) {
+    throw new Error(`--cwd must be absolute: ${options.cwd}`)
+  }
+
+  const failures = []
+  let report = null
+  for (const version of [2, 1]) {
+    try {
+      report = await probeOnce(options, version)
+      break
+    } catch (error) {
+      if (errorMessage(error).startsWith('Could not start')) throw error
+      failures.push(`ACP v${version}: ${errorMessage(error)}`)
+    }
+  }
+  if (!report) {
+    throw new Error(failures.join('\n'))
   }
 
   if (options.json) {

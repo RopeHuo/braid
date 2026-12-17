@@ -2,29 +2,27 @@ import { randomUUID } from 'node:crypto'
 import { statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
-import { Readable, Writable } from 'node:stream'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { spawn as crossSpawn } from 'cross-spawn'
-import {
-  client as createClientApp,
-  ndJsonStream,
-  PROTOCOL_VERSION,
-  type ClientConnection,
-  type InitializeResponse,
-  type RequestPermissionRequest,
-  type RequestPermissionResponse,
-  type SessionConfigOption,
-} from '@agentclientprotocol/sdk'
+import type {
+  AcpBackend,
+  BackendCallbacks,
+  ClientInfo,
+} from './acp-backend'
+import { V1Backend } from './acp-v1'
+import { V2Backend } from './acp-v2'
 import type {
   AgentExit,
+  BraidSessionUpdate,
   ConnectRequest,
   ConnectResult,
-  ModelConfigOption,
   PermissionDecision,
   PermissionPrompt,
   PromptResult,
   SessionEvent,
 } from '../shared/types'
+
+export { readModelConfig } from './acp-v1'
 
 type AcpHandlers = {
   onUpdate: (event: SessionEvent) => void
@@ -35,14 +33,10 @@ type AcpHandlers = {
 }
 
 type PendingPermission = PermissionPrompt & {
-  resolve: (response: RequestPermissionResponse) => void
+  resolve: (optionId: string | null) => void
 }
 
-type ClientInfo = {
-  name: string
-  title: string
-  version: string
-}
+const INITIALIZE_TIMEOUT_MS = 15_000
 
 const PATH_ADDITIONS = process.platform === 'win32'
   ? [
@@ -61,7 +55,7 @@ const PATH_ADDITIONS = process.platform === 'win32'
 
 export class AcpSession {
   private child: ChildProcessWithoutNullStreams | null = null
-  private connection: ClientConnection | null = null
+  private backend: AcpBackend | null = null
   private sessionId: string | null = null
   private handlers: AcpHandlers | null = null
   private permissions = new Map<string, PendingPermission>()
@@ -74,7 +68,7 @@ export class AcpSession {
   constructor(private readonly clientInfo: ClientInfo) {}
 
   async connect(request: ConnectRequest, handlers: AcpHandlers): Promise<ConnectResult> {
-    if (this.connection || this.connecting) {
+    if (this.backend || this.connecting) {
       throw new Error('An agent is already connected.')
     }
     this.connecting = true
@@ -97,161 +91,137 @@ export class AcpSession {
       this.handlers = handlers
       this.disposed = false
 
-      const child = crossSpawn(command, args, {
-        cwd,
-        env: agentEnvironment(),
-        stdio: ['pipe', 'pipe', 'pipe'],
-      }) as ChildProcessWithoutNullStreams
-      this.child = child
-
-      await new Promise<void>((resolve, reject) => {
-        child.once('spawn', resolve)
-        child.once('error', (error) => {
-          reject(new Error(`Could not start "${command}": ${error.message}`))
-        })
-      })
-
-      child.stderr.setEncoding('utf8')
-      child.stderr.on('data', (chunk: string) => {
-        for (const line of chunk.split('\n')) {
-          if (!line.trim()) continue
-          this.stderrTail.push(line)
-          if (this.stderrTail.length > 40) this.stderrTail.shift()
-          handlers.onLog(line)
-        }
-      })
-
-      child.once('exit', (code, signal) => {
-        if (this.disposed) return
-        this.connection = null
-        this.sessionId = null
-        this.cancelPermissions()
-        handlers.onExit({ code, signal })
-      })
-
-      try {
-        const stream = ndJsonStream(
-          Writable.toWeb(child.stdin) as WritableStream<Uint8Array>,
-          Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>,
-        )
-
-        const app = createClientApp({ name: 'braid' })
-          .onNotification('session/update', ({ params }) => {
-            if (this.suppressUpdates) return
-            this.handlers?.onUpdate({
-              sessionId: params.sessionId,
-              update: params.update,
-            })
-          })
-          .onRequest('session/request_permission', ({ params }) => {
-            return this.requestPermission(params)
-          })
-
-        const connection = app.connect(stream)
-        this.connection = connection
-
-        const initialized: InitializeResponse = await connection.agent.request(
-          'initialize',
-          {
-            protocolVersion: PROTOCOL_VERSION,
-            clientCapabilities: {
-              fs: {
-                readTextFile: false,
-                writeTextFile: false,
-              },
-              terminal: false,
-            },
-            clientInfo: this.clientInfo,
-          },
-        )
-
-        if (initialized.protocolVersion !== PROTOCOL_VERSION) {
-          throw new Error(
-            `Agent speaks ACP v${initialized.protocolVersion}; Braid speaks v${PROTOCOL_VERSION}.`,
-          )
-        }
-
-        const capabilities = {
-          resume: Boolean(
-            initialized.agentCapabilities?.sessionCapabilities?.resume,
-          ),
-          load: Boolean(initialized.agentCapabilities?.loadSession),
-        }
-
-        let sessionId: string | null = null
-        let configOptions: SessionConfigOption[] = []
-        let resumed = false
-        const previousSessionId = request.resumeSessionId?.trim() || null
-
-        if (previousSessionId && capabilities.resume) {
-          try {
-            const response = await connection.agent.request('session/resume', {
-              sessionId: previousSessionId,
-              cwd,
-              mcpServers: [],
-            })
-            sessionId = previousSessionId
-            configOptions = response.configOptions ?? []
-            resumed = true
-          } catch {
-            // Fall back to load or a fresh session below.
-          }
-        }
-
-        if (!sessionId && previousSessionId && capabilities.load) {
-          try {
-            this.suppressUpdates = true
-            const response = await connection.agent.request('session/load', {
-              sessionId: previousSessionId,
-              cwd,
-              mcpServers: [],
-            })
-            sessionId = previousSessionId
-            configOptions = response.configOptions ?? []
-            resumed = true
-          } catch {
-            // Fall back to a fresh session below.
-          } finally {
-            this.suppressUpdates = false
-          }
-        }
-
-        if (!sessionId) {
-          const session = await connection.agent.request('session/new', {
-            cwd,
-            mcpServers: [],
-          })
-          sessionId = session.sessionId
-          configOptions = session.configOptions ?? []
-        }
-
-        this.sessionId = sessionId
-        const modelConfig = readModelConfig(configOptions)
-
-        return {
-          sessionId,
-          cwd,
-          protocolVersion: initialized.protocolVersion,
-          agent: describeAgent(initialized),
-          capabilities,
-          configOptions: modelConfig ? [modelConfig] : [],
-          resumed,
-        }
-      } catch (error) {
-        const message = errorMessage(error)
-        const logs = this.stderrTail.slice(-6).join('\n')
-        this.dispose()
-        throw new Error(logs ? `${message}\n\n${logs}` : message)
+      const callbacks: BackendCallbacks = {
+        onUpdate: (sessionId, update) => {
+          if (this.suppressUpdates) return
+          this.handlers?.onUpdate({ sessionId, update })
+        },
+        onPermission: (permissionRequest, signal) =>
+          this.requestPermission(permissionRequest, signal),
+        onLog: (line) => this.handlers?.onLog(line),
       }
+
+      const failures: string[] = []
+      for (const version of [2, 1] as const) {
+        const child = crossSpawn(command, args, {
+          cwd,
+          env: agentEnvironment(),
+          stdio: ['pipe', 'pipe', 'pipe'],
+        }) as ChildProcessWithoutNullStreams
+        this.child = child
+        this.wireChild(child, handlers)
+
+        try {
+          await new Promise<void>((resolve, reject) => {
+            child.once('spawn', resolve)
+            child.once('error', (error) => {
+              reject(new Error(`Could not start "${command}": ${error.message}`))
+            })
+          })
+        } catch (error) {
+          this.teardownAttempt(child, null)
+          throw error
+        }
+
+        const backend: AcpBackend =
+          version === 2
+            ? new V2Backend(child, callbacks)
+            : new V1Backend(child, callbacks)
+        this.backend = backend
+
+        let initialized
+        try {
+          initialized = await withTimeout(
+            backend.initialize(this.clientInfo),
+            INITIALIZE_TIMEOUT_MS,
+            `ACP v${version} initialize timed out.`,
+          )
+        } catch (error) {
+          failures.push(`ACP v${version}: ${errorMessage(error)}`)
+          this.teardownAttempt(child, backend)
+          continue
+        }
+
+        try {
+          return await this.openSession(backend, initialized, cwd, request)
+        } catch (error) {
+          const message = errorMessage(error)
+          const logs = this.stderrTail.slice(-6).join('\n')
+          this.teardownAttempt(child, backend)
+          throw new Error(logs ? `${message}\n\n${logs}` : message)
+        }
+      }
+
+      const logs = this.stderrTail.slice(-6).join('\n')
+      const message = `Could not negotiate ACP with "${command}":\n${failures.join('\n')}`
+      throw new Error(logs ? `${message}\n\n${logs}` : message)
     } finally {
       this.connecting = false
     }
   }
 
-  async prompt(text: string): Promise<PromptResult> {
-    const connection = this.connection
+  private async openSession(
+    backend: AcpBackend,
+    initialized: Awaited<ReturnType<AcpBackend['initialize']>>,
+    cwd: string,
+    request: ConnectRequest,
+  ): Promise<ConnectResult> {
+    const capabilities = initialized.capabilities
+    let sessionId: string | null = null
+    let modelConfig: ConnectResult['configOptions'][number] | null = null
+    let resumed = false
+    const previousSessionId = request.resumeSessionId?.trim() || null
+
+    if (previousSessionId && capabilities.resume) {
+      try {
+        const response = await backend.resumeSession(previousSessionId, cwd)
+        sessionId = previousSessionId
+        modelConfig = response.modelConfig
+        resumed = true
+      } catch {
+        // Fall back to load or a fresh session below.
+      }
+    }
+
+    if (!sessionId && previousSessionId && capabilities.load) {
+      try {
+        this.suppressUpdates = true
+        const response = await backend.loadSession(previousSessionId, cwd)
+        sessionId = previousSessionId
+        modelConfig = response.modelConfig
+        resumed = true
+      } catch {
+        // Fall back to a fresh session below.
+      } finally {
+        this.suppressUpdates = false
+      }
+    }
+
+    if (!sessionId) {
+      const session = await backend.newSession(cwd)
+      sessionId = session.sessionId
+      modelConfig = session.modelConfig
+    }
+
+    this.sessionId = sessionId
+    return {
+      sessionId,
+      cwd,
+      protocolVersion: initialized.protocolVersion,
+      agent: initialized.agent,
+      capabilities,
+      configOptions: modelConfig ? [modelConfig] : [],
+      resumed,
+    }
+  }
+
+  async prompt(
+    text: string,
+    idempotencyKey: string = randomUUID(),
+  ): Promise<PromptResult> {
+    const backend = this.backend
     const sessionId = this.sessionId
-    if (!connection || !sessionId) {
+    if (!backend || !sessionId) {
       throw new Error('No agent session is connected.')
     }
     if (this.running) {
@@ -260,11 +230,7 @@ export class AcpSession {
 
     this.running = true
     try {
-      const response = await connection.agent.request('session/prompt', {
-        sessionId,
-        prompt: [{ type: 'text', text }],
-      })
-      return { stopReason: response.stopReason }
+      return await backend.prompt(sessionId, text, idempotencyKey)
     } finally {
       this.running = false
       this.cancelPermissions()
@@ -274,26 +240,19 @@ export class AcpSession {
   async setConfigOption(
     configId: string,
     value: string,
-  ): Promise<ModelConfigOption | null> {
-    const connection = this.connection
+  ): Promise<ConnectResult['configOptions'][number] | null> {
+    const backend = this.backend
     const sessionId = this.sessionId
-    if (!connection || !sessionId) {
+    if (!backend || !sessionId) {
       throw new Error('No agent session is connected.')
     }
-    const response = await connection.agent.request('session/set_config_option', {
-      sessionId,
-      configId,
-      value,
-    })
-    return readModelConfig(response.configOptions)
+    return backend.setConfigOption(sessionId, configId, value)
   }
 
   async cancel(): Promise<void> {
     this.cancelPermissions()
-    if (this.connection && this.sessionId) {
-      await this.connection.agent.notify('session/cancel', {
-        sessionId: this.sessionId,
-      })
+    if (this.backend && this.sessionId) {
+      await this.backend.cancel(this.sessionId)
     }
   }
 
@@ -303,23 +262,50 @@ export class AcpSession {
 
     this.permissions.delete(decision.requestId)
     this.handlers?.onPermissionResolved(decision.requestId)
-    pending.resolve(
-      decision.optionId
-        ? { outcome: { outcome: 'selected', optionId: decision.optionId } }
-        : { outcome: { outcome: 'cancelled' } },
-    )
+    pending.resolve(decision.optionId)
   }
 
   async disconnect(): Promise<void> {
     this.dispose()
   }
 
+  private wireChild(
+    child: ChildProcessWithoutNullStreams,
+    handlers: AcpHandlers,
+  ): void {
+    child.stderr.setEncoding('utf8')
+    child.stderr.on('data', (chunk: string) => {
+      for (const line of chunk.split('\n')) {
+        if (!line.trim()) continue
+        this.stderrTail.push(line)
+        if (this.stderrTail.length > 40) this.stderrTail.shift()
+        handlers.onLog(line)
+      }
+    })
+
+    child.once('exit', (code, signal) => {
+      if (this.child !== child || this.disposed) return
+      this.backend?.abortPendingTurn(
+        new Error(`Agent exited (${signal ?? code ?? 'unknown'}).`),
+      )
+      this.backend = null
+      this.child = null
+      this.sessionId = null
+      this.cancelPermissions()
+      handlers.onExit({ code, signal })
+    })
+  }
+
   private requestPermission(
-    params: RequestPermissionRequest,
-  ): Promise<RequestPermissionResponse> {
-    if (this.disposed) {
-      return Promise.resolve({ outcome: { outcome: 'cancelled' } })
-    }
+    params: {
+      sessionId: string
+      toolCall: PermissionPrompt['toolCall']
+      options: PermissionPrompt['options']
+    },
+    signal?: AbortSignal,
+  ): Promise<string | null> {
+    if (this.disposed) return Promise.resolve(null)
+    if (signal?.aborted) return Promise.resolve(null)
 
     return new Promise((resolve) => {
       const requestId = `permission-${randomUUID()}`
@@ -331,7 +317,21 @@ export class AcpSession {
         resolve,
       }
       this.permissions.set(requestId, request)
-      this.handlers?.onPermission(stripResolver(request))
+      signal?.addEventListener(
+        'abort',
+        () => {
+          if (!this.permissions.delete(requestId)) return
+          this.handlers?.onPermissionResolved(requestId)
+          resolve(null)
+        },
+        { once: true },
+      )
+      this.handlers?.onPermission({
+        requestId: request.requestId,
+        sessionId: request.sessionId,
+        toolCall: request.toolCall,
+        options: request.options,
+      })
     })
   }
 
@@ -339,88 +339,71 @@ export class AcpSession {
     for (const [requestId, pending] of this.permissions) {
       this.permissions.delete(requestId)
       this.handlers?.onPermissionResolved(requestId)
-      pending.resolve({ outcome: { outcome: 'cancelled' } })
+      pending.resolve(null)
     }
+  }
+
+  private teardownAttempt(
+    child: ChildProcessWithoutNullStreams,
+    backend: AcpBackend | null,
+  ): void {
+    if (this.backend === backend) this.backend = null
+    backend?.abortPendingTurn(new Error('Agent connection closed.'))
+    backend?.closeConnection()
+    if (this.child === child) this.child = null
+    killChild(child)
   }
 
   private dispose(): void {
     this.disposed = true
-    this.connection = null
+    this.backend?.abortPendingTurn(new Error('Agent connection closed.'))
+    this.backend?.closeConnection()
+    this.backend = null
     this.sessionId = null
     this.cancelPermissions()
 
     const child = this.child
     this.child = null
-    if (!child) return
+    if (child) killChild(child)
+  }
+}
 
+function killChild(child: ChildProcessWithoutNullStreams): void {
+  try {
     child.stdin.end()
-    if (child.exitCode === null && child.signalCode === null) {
-      child.kill('SIGTERM')
-      const timer = setTimeout(() => {
-        if (child.exitCode === null && child.signalCode === null) {
-          child.kill('SIGKILL')
-        }
-      }, 2000)
-      timer.unref()
-    }
+  } catch {
+    // Already gone.
   }
-}
-
-function stripResolver(request: PendingPermission): PermissionPrompt {
-  return {
-    requestId: request.requestId,
-    sessionId: request.sessionId,
-    toolCall: request.toolCall,
-    options: request.options,
-  }
-}
-
-function describeAgent(initialized: InitializeResponse): ConnectResult['agent'] {
-  const info = initialized.agentInfo
-  return {
-    name: info?.name ?? 'agent',
-    title: info?.title ?? info?.name ?? 'Agent',
-    version: info?.version ?? 'unknown',
-  }
-}
-
-export function readModelConfig(
-  options: SessionConfigOption[] | null | undefined,
-): ModelConfigOption | null {
-  const option = options?.find(
-    (item) => item.category === 'model' && item.type === 'select',
-  )
-  if (!option || option.type !== 'select') return null
-
-  const rawOptions = option.options
-  const entries: ModelConfigOption['options'] = []
-
-  for (const item of rawOptions) {
-    if ('group' in item) {
-      for (const child of item.options) {
-        entries.push({
-          value: child.value,
-          name: child.name,
-          description: child.description ?? null,
-          group: item.name,
-        })
+  if (child.exitCode === null && child.signalCode === null) {
+    child.kill('SIGTERM')
+    const timer = setTimeout(() => {
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill('SIGKILL')
       }
-    } else {
-      entries.push({
-        value: item.value,
-        name: item.name,
-        description: item.description ?? null,
-        group: null,
-      })
-    }
+    }, 2000)
+    timer.unref()
   }
+}
 
-  return {
-    id: option.id,
-    name: option.name,
-    currentValue: option.currentValue,
-    options: entries,
-  }
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  message: string,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms)
+    timer.unref()
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error: unknown) => {
+        clearTimeout(timer)
+        reject(error)
+      },
+    )
+  })
 }
 
 function agentEnvironment(): NodeJS.ProcessEnv {
@@ -484,6 +467,9 @@ export function parseCommandInput(
   if (escaped || quote) {
     throw new Error('Agent command has an unterminated quote or escape.')
   }
+  if (tokens.length === 0 && !started) {
+    throw new Error('Agent command is empty.')
+  }
   if (started) tokens.push(current)
   if (tokens.length === 0) {
     throw new Error('Agent command is empty.')
@@ -511,3 +497,7 @@ function errorMessage(error: unknown): string {
     return 'Unknown error'
   }
 }
+
+// Re-exported so existing imports of the update type from this module keep
+// working for callers that only need the session update shape.
+export type { BraidSessionUpdate }

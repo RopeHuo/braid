@@ -147,6 +147,14 @@ function EntryView({ entry }: { entry: Entry }): JSX.Element {
       return <Tool entry={entry} />
 
     case 'plan':
+      if ('markdown' in entry) {
+        return (
+          <article className="mb-8 border-l border-line pl-4">
+            <Label>Plan</Label>
+            <Markdown>{entry.markdown}</Markdown>
+          </article>
+        )
+      }
       return (
         <article className="mb-8 border-l border-line pl-4">
           <Label>Plan</Label>
