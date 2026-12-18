@@ -105,6 +105,29 @@ describe('V2UpdateTranslator', () => {
     })
   })
 
+  it('uses the tool name as title when a v2 update carries no title', () => {
+    const translator = new V2UpdateTranslator()
+
+    // AI-Zen folds tool calls to {toolCallId, name, status, content} only.
+    expect(
+      translate(translator, {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 't9',
+        name: 'inspect_file',
+        status: 'pending',
+      }),
+    ).toEqual({
+      kind: 'events',
+      events: [
+        expect.objectContaining({
+          sessionUpdate: 'tool_call',
+          toolCallId: 't9',
+          title: 'inspect_file',
+        }),
+      ],
+    })
+  })
+
   it('accumulates tool_call_content_chunk appends into snapshots', () => {
     const translator = new V2UpdateTranslator()
     const first = translate(translator, {

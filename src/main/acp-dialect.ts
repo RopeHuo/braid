@@ -310,7 +310,7 @@ export class V2UpdateTranslator {
       this.seenTools.add(toolCallId)
       return v1ToolCall({
         toolCallId,
-        title: stringOf(record.title) ?? '',
+        title: stringOf(record.title) ?? stringOf(record.name) ?? '',
         kind: record.kind,
         status: record.status ?? 'pending',
         content: content ?? [],
