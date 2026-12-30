@@ -21,10 +21,12 @@ import type {
   PromptRequest,
   PromptResult,
   SetModelRequest,
+  SetThinkingLevelRequest,
   StoredBinding,
   StoredTurn,
 } from '../shared/types'
-import { AcpSession } from './acp'
+import { AcpSession, readModelConfig, readThinkingConfig } from './acp'
+import { readModelConfigV2, readThinkingConfigV2 } from './acp-dialect'
 import { buildDelta, buildFullBrief, composePrompt, deriveTitle } from './handoff'
 import { ConversationStore, summarize } from './store'
 
@@ -41,6 +43,8 @@ type Binding = {
   lastSeenTurn: number
   modelId: string | null
   modelConfig: ModelConfigOption | null
+  thinkingLevel: string | null
+  thinkingConfig: ModelConfigOption | null
   supportsResume: boolean
   supportsLoad: boolean
   protocolVersion: number | null
@@ -111,6 +115,7 @@ export class ConversationManager {
           sessionId: null,
           lastSeenTurn: 0,
           modelId: null,
+          thinkingLevel: null,
           supportsResume: false,
           supportsLoad: false,
         },
@@ -119,10 +124,12 @@ export class ConversationManager {
 
     await this.store.saveConversation(record)
     const runtime = this.hydrate(record)
+    this.runtimes.set(record.id, runtime)
 
     try {
       await this.openBinding(runtime, profile.id)
     } catch (error) {
+      this.runtimes.delete(record.id)
       await this.disposeRuntime(runtime)
       await this.store.deleteConversation(record.id)
       throw error
@@ -168,19 +175,66 @@ export class ConversationManager {
       throw new Error('This agent has not participated in the conversation.')
     }
 
+    if (!binding.acp) {
+      try {
+        await this.openBinding(runtime, request.agentId)
+      } catch {
+        // Offline preference change: persist only, applied on next connect.
+      }
+    }
+
     if (binding.acp && binding.modelConfig) {
       const updated = await binding.acp.setConfigOption(
         binding.modelConfig.id,
         request.modelId,
       )
-      if (updated) {
-        binding.modelConfig = updated
-        binding.modelId = updated.currentValue
-      } else {
-        binding.modelId = request.modelId
-      }
+      if (updated.modelConfig) binding.modelConfig = updated.modelConfig
+      if (updated.thinkingConfig) binding.thinkingConfig = updated.thinkingConfig
+      binding.modelId = updated.modelConfig?.currentValue ?? request.modelId
+      binding.thinkingLevel =
+        updated.thinkingConfig?.currentValue ?? binding.thinkingLevel
     } else {
       binding.modelId = request.modelId
+    }
+
+    this.persistBindings(runtime)
+    await this.store.saveConversation(runtime.record)
+    this.emit({
+      type: 'agent-status',
+      conversationId: runtime.record.id,
+      runtime: this.describeRuntime(runtime, request.agentId),
+    })
+    return this.describeRuntime(runtime, request.agentId)
+  }
+
+  async setThinkingLevel(
+    request: SetThinkingLevelRequest,
+  ): Promise<AgentRuntime> {
+    const runtime = await this.ensureRuntime(request.conversationId)
+    const binding = runtime.bindings.get(request.agentId)
+    if (!binding) {
+      throw new Error('This agent has not participated in the conversation.')
+    }
+
+    if (!binding.acp) {
+      try {
+        await this.openBinding(runtime, request.agentId)
+      } catch {
+        // Offline preference change: persist only, applied on next connect.
+      }
+    }
+
+    if (binding.acp && binding.thinkingConfig) {
+      const updated = await binding.acp.setConfigOption(
+        binding.thinkingConfig.id,
+        request.level,
+      )
+      if (updated.modelConfig) binding.modelConfig = updated.modelConfig
+      if (updated.thinkingConfig) binding.thinkingConfig = updated.thinkingConfig
+      binding.thinkingLevel =
+        updated.thinkingConfig?.currentValue ?? request.level
+    } else {
+      binding.thinkingLevel = request.level
     }
 
     this.persistBindings(runtime)
@@ -399,6 +453,8 @@ export class ConversationManager {
         lastSeenTurn: stored.lastSeenTurn,
         modelId: stored.modelId,
         modelConfig: null,
+        thinkingLevel: stored.thinkingLevel ?? null,
+        thinkingConfig: null,
         supportsResume: stored.supportsResume,
         supportsLoad: stored.supportsLoad,
         protocolVersion: null,
@@ -417,6 +473,8 @@ export class ConversationManager {
         lastSeenTurn: 0,
         modelId: null,
         modelConfig: null,
+        thinkingLevel: null,
+        thinkingConfig: null,
         supportsResume: false,
         supportsLoad: false,
         protocolVersion: null,
@@ -448,6 +506,8 @@ export class ConversationManager {
       lastSeenTurn: 0,
       modelId: null,
       modelConfig: null,
+      thinkingLevel: null,
+      thinkingConfig: null,
       supportsResume: false,
       supportsLoad: false,
       protocolVersion: null,
@@ -542,6 +602,7 @@ export class ConversationManager {
       binding.supportsLoad = result.capabilities.load
       binding.protocolVersion = result.protocolVersion
       binding.modelConfig = result.configOptions[0] ?? null
+      binding.thinkingConfig = result.thinkingConfig
       binding.status = 'idle'
       binding.error = null
 
@@ -558,13 +619,41 @@ export class ConversationManager {
       ) {
         try {
           const updated = await acp.setConfigOption(binding.modelConfig.id, preferred)
-          if (updated) binding.modelConfig = updated
-          binding.modelId = updated?.currentValue ?? preferred
+          if (updated.modelConfig) binding.modelConfig = updated.modelConfig
+          if (updated.thinkingConfig) {
+            binding.thinkingConfig = updated.thinkingConfig
+          }
+          binding.modelId = updated.modelConfig?.currentValue ?? preferred
         } catch {
           binding.modelId = binding.modelConfig.currentValue
         }
       } else {
         binding.modelId = preferred
+      }
+
+      const preferredThinking =
+        binding.thinkingLevel ?? binding.thinkingConfig?.currentValue ?? null
+      if (
+        binding.thinkingConfig &&
+        preferredThinking &&
+        preferredThinking !== binding.thinkingConfig.currentValue
+      ) {
+        try {
+          const updated = await acp.setConfigOption(
+            binding.thinkingConfig.id,
+            preferredThinking,
+          )
+          if (updated.modelConfig) binding.modelConfig = updated.modelConfig
+          if (updated.thinkingConfig) {
+            binding.thinkingConfig = updated.thinkingConfig
+          }
+          binding.thinkingLevel =
+            updated.thinkingConfig?.currentValue ?? preferredThinking
+        } catch {
+          binding.thinkingLevel = binding.thinkingConfig.currentValue
+        }
+      } else {
+        binding.thinkingLevel = preferredThinking
       }
 
       const updatedProfile: AgentProfile = {
@@ -597,6 +686,37 @@ export class ConversationManager {
     }
   }
 
+  private refreshConfigs(
+    runtime: RuntimeRecord,
+    agentId: string,
+    update: StoredTurn['events'][number],
+  ): void {
+    const binding = runtime.bindings.get(agentId)
+    if (!binding) return
+    const options = (update as { configOptions?: unknown[] }).configOptions
+    if (!options) return
+    const readers =
+      binding.protocolVersion === 2
+        ? { model: readModelConfigV2, thinking: readThinkingConfigV2 }
+        : { model: readModelConfig, thinking: readThinkingConfig }
+    const model = readers.model(options)
+    const thinking = readers.thinking(options)
+    if (!model && !thinking) return
+    if (model) {
+      binding.modelConfig = model
+      binding.modelId = model.currentValue
+    }
+    if (thinking) {
+      binding.thinkingConfig = thinking
+      binding.thinkingLevel = thinking.currentValue
+    }
+    this.emit({
+      type: 'agent-status',
+      conversationId: runtime.record.id,
+      runtime: this.describeRuntime(runtime, agentId),
+    })
+  }
+
   private handleUpdate(
     runtime: RuntimeRecord,
     agentId: string,
@@ -605,6 +725,10 @@ export class ConversationManager {
     if (runtime.disposed) return
     const running = runtime.running
     if (!running || running.agentId !== agentId) return
+
+    if (event.update.sessionUpdate === 'config_option_update') {
+      this.refreshConfigs(runtime, agentId, event.update)
+    }
 
     const update = pruneUpdate(event.update)
     running.turn.events.push(update)
@@ -652,6 +776,7 @@ export class ConversationManager {
         sessionId: binding.sessionId,
         lastSeenTurn: binding.lastSeenTurn,
         modelId: binding.modelId,
+        thinkingLevel: binding.thinkingLevel,
         supportsResume: binding.supportsResume,
         supportsLoad: binding.supportsLoad,
       })
@@ -668,6 +793,9 @@ export class ConversationManager {
         models: [],
         modelId: null,
         modelConfigId: null,
+        thinkingOptions: [],
+        thinkingLevel: null,
+        thinkingConfigId: null,
         protocolVersion: null,
         error: 'Agent is not part of this conversation.',
       }
@@ -679,6 +807,10 @@ export class ConversationManager {
       models: binding.modelConfig?.options ?? [],
       modelId: binding.modelId ?? binding.modelConfig?.currentValue ?? null,
       modelConfigId: binding.modelConfig?.id ?? null,
+      thinkingOptions: binding.thinkingConfig?.options ?? [],
+      thinkingLevel:
+        binding.thinkingLevel ?? binding.thinkingConfig?.currentValue ?? null,
+      thinkingConfigId: binding.thinkingConfig?.id ?? null,
       protocolVersion: binding.protocolVersion,
       error: binding.error,
     }

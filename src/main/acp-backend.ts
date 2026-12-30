@@ -35,20 +35,20 @@ export type InitializeOutcome = {
 export type SessionOutcome = {
   sessionId: string
   modelConfig: ModelConfigOption | null
+  thinkingConfig: ModelConfigOption | null
+}
+
+export type ConfigOutcome = {
+  modelConfig: ModelConfigOption | null
+  thinkingConfig: ModelConfigOption | null
 }
 
 export interface AcpBackend {
   readonly version: 1 | 2
   initialize(clientInfo: ClientInfo): Promise<InitializeOutcome>
   newSession(cwd: string): Promise<SessionOutcome>
-  resumeSession(
-    sessionId: string,
-    cwd: string,
-  ): Promise<{ modelConfig: ModelConfigOption | null }>
-  loadSession(
-    sessionId: string,
-    cwd: string,
-  ): Promise<{ modelConfig: ModelConfigOption | null }>
+  resumeSession(sessionId: string, cwd: string): Promise<ConfigOutcome>
+  loadSession(sessionId: string, cwd: string): Promise<ConfigOutcome>
   prompt(
     sessionId: string,
     text: string,
@@ -58,7 +58,7 @@ export interface AcpBackend {
     sessionId: string,
     configId: string,
     value: string,
-  ): Promise<ModelConfigOption | null>
+  ): Promise<ConfigOutcome>
   cancel(sessionId: string): Promise<void>
   abortPendingTurn(error: Error): void
   closeConnection(): void

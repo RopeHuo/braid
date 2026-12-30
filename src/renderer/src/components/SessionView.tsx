@@ -38,6 +38,7 @@ type SessionViewProps = {
   onSuggest: (text: string) => void
   onSelectAgent: (agentId: string) => void
   onSelectModel: (modelId: string) => void
+  onSelectThinking: (level: string) => void
   onAddAgent: (command: string) => Promise<void>
   onHandoffChange: (text: string) => void
   onHandoffRegenerate: () => void
@@ -63,6 +64,7 @@ export function SessionView({
   onSuggest,
   onSelectAgent,
   onSelectModel,
+  onSelectThinking,
   onAddAgent,
   onHandoffChange,
   onHandoffRegenerate,
@@ -175,6 +177,7 @@ export function SessionView({
                 onAddAgent={onAddAgent}
                 onSelectAgent={onSelectAgent}
                 onSelectModel={onSelectModel}
+                onSelectThinking={onSelectThinking}
                 participantIds={conversation.bindings.map(
                   (binding) => binding.agentId,
                 )}

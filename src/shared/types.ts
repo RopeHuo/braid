@@ -29,6 +29,7 @@ export type ConnectResult = {
   agent: AgentIdentity
   capabilities: AgentCapabilities
   configOptions: ModelConfigOption[]
+  thinkingConfig: ModelConfigOption | null
   resumed: boolean
 }
 
@@ -160,6 +161,7 @@ export type StoredBinding = {
   sessionId: string | null
   lastSeenTurn: number
   modelId: string | null
+  thinkingLevel: string | null
   supportsResume: boolean
   supportsLoad: boolean
 }
@@ -196,6 +198,9 @@ export type AgentRuntime = {
   models: ModelOption[]
   modelId: string | null
   modelConfigId: string | null
+  thinkingOptions: ModelOption[]
+  thinkingLevel: string | null
+  thinkingConfigId: string | null
   protocolVersion: number | null
   error: string | null
 }
@@ -276,6 +281,12 @@ export type SetModelRequest = {
   modelId: string
 }
 
+export type SetThinkingLevelRequest = {
+  conversationId: string
+  agentId: string
+  level: string
+}
+
 export type PreviewHandoffRequest = {
   conversationId: string
   agentId: string
@@ -297,6 +308,7 @@ export type BraidApi = {
   connectAgent: (request: ConnectAgentRequest) => Promise<ConnectAgentResult>
   previewHandoff: (request: PreviewHandoffRequest) => Promise<string | null>
   setModel: (request: SetModelRequest) => Promise<AgentRuntime>
+  setThinkingLevel: (request: SetThinkingLevelRequest) => Promise<AgentRuntime>
 
   prompt: (request: PromptRequest) => Promise<PromptResult>
   cancel: (conversationId: string) => Promise<void>

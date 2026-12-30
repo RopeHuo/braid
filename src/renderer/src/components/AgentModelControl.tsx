@@ -14,10 +14,11 @@ type AgentModelControlProps = {
   locked: boolean
   onSelectAgent: (agentId: string) => void
   onSelectModel: (modelId: string) => void
+  onSelectThinking: (level: string) => void
   onAddAgent: (command: string) => Promise<void>
 }
 
-type Menu = 'agent' | 'model' | null
+type Menu = 'agent' | 'model' | 'thinking' | null
 
 export function AgentModelControl({
   agents,
@@ -27,6 +28,7 @@ export function AgentModelControl({
   locked,
   onSelectAgent,
   onSelectModel,
+  onSelectThinking,
   onAddAgent,
 }: AgentModelControlProps): JSX.Element {
   const [menu, setMenu] = useState<Menu>(null)
@@ -250,7 +252,78 @@ export function AgentModelControl({
           </div>
         </>
       ) : null}
+
+      {runtime && runtime.thinkingOptions.length > 0 ? (
+        <>
+          <span aria-hidden="true" className="h-3 w-px bg-line" />
+
+          <div className="relative min-w-0">
+            <button
+              className="flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 font-mono text-[10px] text-muted transition-colors hover:bg-panel/60 hover:text-paper disabled:hover:bg-transparent disabled:hover:text-muted"
+              disabled={locked}
+              onClick={() => toggle('thinking')}
+              type="button"
+            >
+              <span className="max-w-[170px] truncate">
+                {thinkingLabel(runtime)}
+              </span>
+              <span aria-hidden="true" className="text-dim">
+                ▾
+              </span>
+            </button>
+
+            {menu === 'thinking' ? (
+              <>
+                <div
+                  className="fixed inset-0 z-20"
+                  onClick={() => setMenu(null)}
+                />
+                <div className="absolute bottom-full left-0 z-30 mb-2 max-h-[340px] w-[300px] overflow-y-auto rounded-xl border border-line bg-panel shadow-2xl">
+                  <Section label="Thinking">
+                    {runtime.thinkingOptions.map((option) => (
+                      <button
+                        className="flex w-full items-baseline gap-2 rounded-md px-3 py-1.5 text-left transition-colors hover:bg-panel disabled:hover:bg-transparent"
+                        disabled={locked}
+                        key={option.value}
+                        onClick={() => {
+                          onSelectThinking(option.value)
+                          setMenu(null)
+                        }}
+                        type="button"
+                      >
+                        <span className="w-3 shrink-0 font-mono text-[10px] text-ember">
+                          {option.value === runtime.thinkingLevel ? '✓' : ''}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[12px] text-paper">
+                            {option.name}
+                          </span>
+                          {option.description ? (
+                            <span className="mt-0.5 block truncate font-mono text-[9.5px] text-dim">
+                              {option.description}
+                            </span>
+                          ) : null}
+                        </span>
+                      </button>
+                    ))}
+                  </Section>
+                </div>
+              </>
+            ) : null}
+          </div>
+        </>
+      ) : null}
     </div>
+  )
+}
+
+function thinkingLabel(runtime: AgentRuntime): string {
+  return (
+    runtime.thinkingOptions.find(
+      (option) => option.value === runtime.thinkingLevel,
+    )?.name ??
+    runtime.thinkingLevel ??
+    'Thinking'
   )
 }
 

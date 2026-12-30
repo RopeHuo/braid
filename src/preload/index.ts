@@ -15,6 +15,7 @@ import type {
   PromptRequest,
   PromptResult,
   SetModelRequest,
+  SetThinkingLevelRequest,
   UpdateStatus,
 } from '../shared/types'
 
@@ -49,6 +50,8 @@ const api: BraidApi = {
     ipcRenderer.invoke('braid:preview-handoff', request) as Promise<string | null>,
   setModel: (request: SetModelRequest) =>
     ipcRenderer.invoke('braid:set-model', request),
+  setThinkingLevel: (request: SetThinkingLevelRequest) =>
+    ipcRenderer.invoke('braid:set-thinking-level', request),
 
   prompt: (request: PromptRequest) =>
     ipcRenderer.invoke('braid:prompt', request) as Promise<PromptResult>,

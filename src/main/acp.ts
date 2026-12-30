@@ -8,6 +8,7 @@ import type {
   AcpBackend,
   BackendCallbacks,
   ClientInfo,
+  ConfigOutcome,
 } from './acp-backend'
 import { V1Backend } from './acp-v1'
 import { V2Backend } from './acp-v2'
@@ -22,7 +23,7 @@ import type {
   SessionEvent,
 } from '../shared/types'
 
-export { readModelConfig } from './acp-v1'
+export { readModelConfig, readThinkingConfig } from './acp-v1'
 
 type AcpHandlers = {
   onUpdate: (event: SessionEvent) => void
@@ -247,6 +248,7 @@ export class AcpSession {
     const capabilities = initialized.capabilities
     let sessionId: string | null = null
     let modelConfig: ConnectResult['configOptions'][number] | null = null
+    let thinkingConfig: ConnectResult['thinkingConfig'] = null
     let resumed = false
     const previousSessionId = request.resumeSessionId?.trim() || null
 
@@ -255,6 +257,7 @@ export class AcpSession {
         const response = await backend.resumeSession(previousSessionId, cwd)
         sessionId = previousSessionId
         modelConfig = response.modelConfig
+        thinkingConfig = response.thinkingConfig
         resumed = true
       } catch {
         // Fall back to load or a fresh session below.
@@ -267,6 +270,7 @@ export class AcpSession {
         const response = await backend.loadSession(previousSessionId, cwd)
         sessionId = previousSessionId
         modelConfig = response.modelConfig
+        thinkingConfig = response.thinkingConfig
         resumed = true
       } catch {
         // Fall back to a fresh session below.
@@ -279,6 +283,7 @@ export class AcpSession {
       const session = await backend.newSession(cwd)
       sessionId = session.sessionId
       modelConfig = session.modelConfig
+      thinkingConfig = session.thinkingConfig
     }
 
     this.sessionId = sessionId
@@ -289,6 +294,7 @@ export class AcpSession {
       agent: initialized.agent,
       capabilities,
       configOptions: modelConfig ? [modelConfig] : [],
+      thinkingConfig,
       resumed,
     }
   }
@@ -318,7 +324,7 @@ export class AcpSession {
   async setConfigOption(
     configId: string,
     value: string,
-  ): Promise<ConnectResult['configOptions'][number] | null> {
+  ): Promise<ConfigOutcome> {
     const backend = this.backend
     const sessionId = this.sessionId
     if (!backend || !sessionId) {

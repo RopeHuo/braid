@@ -1,8 +1,5 @@
 import type { SessionUpdate as V1SessionUpdate } from '@agentclientprotocol/sdk'
-import type {
-  SessionConfigOption as V2SessionConfigOption,
-  SessionUpdate as V2SessionUpdate,
-} from '@agentclientprotocol/sdk/experimental/v2'
+import type { SessionUpdate as V2SessionUpdate } from '@agentclientprotocol/sdk/experimental/v2'
 import type {
   BraidSessionUpdate,
   ModelConfigOption,
@@ -44,10 +41,31 @@ export function mapStopReason(value: unknown): StopReason {
 }
 
 export function readModelConfigV2(
-  options: readonly V2SessionConfigOption[] | null | undefined,
+  options: readonly unknown[] | null | undefined,
 ): ModelConfigOption | null {
-  const found = options?.find(
-    (item) => item.category === 'model' && item.type === 'select',
+  return readConfigOptionV2(options, 'model')
+}
+
+export function readThinkingConfigV2(
+  options: readonly unknown[] | null | undefined,
+): ModelConfigOption | null {
+  return readConfigOptionV2(options, 'thought_level')
+}
+
+export function readConfigsV2(options: readonly unknown[] | null | undefined) {
+  return {
+    modelConfig: readModelConfigV2(options),
+    thinkingConfig: readThinkingConfigV2(options),
+  }
+}
+
+function readConfigOptionV2(
+  options: readonly unknown[] | null | undefined,
+  category: string,
+): ModelConfigOption | null {
+  const list = (options ?? []) as Array<Record<string, unknown>>
+  const found = list.find(
+    (item) => item.category === category && item.type === 'select',
   )
   if (!found) return null
 

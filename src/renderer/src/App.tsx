@@ -453,6 +453,29 @@ export default function App(): JSX.Element {
       })
   }
 
+  function selectThinking(level: string): void {
+    if (!activeId || !selectedAgentId) return
+    const conversationId = activeId
+    const agentId = selectedAgentId
+    window.braid
+      .setThinkingLevel({ conversationId, agentId, level })
+      .then((runtime) => {
+        setView((current) =>
+          current && current.conversation.id === conversationId
+            ? {
+                ...current,
+                runtimes: upsertRuntime(current.runtimes, runtime),
+              }
+            : current,
+        )
+      })
+      .catch((error) => {
+        if (activeIdRef.current === conversationId) {
+          setComposerError(errorMessage(error))
+        }
+      })
+  }
+
   function send(): void {
     const text = draft.trim()
     if (!text || !activeId || !selectedAgentId || state.running || sending) {
@@ -589,6 +612,7 @@ export default function App(): JSX.Element {
             onReconnect={reconnect}
             onSelectAgent={selectAgent}
             onSelectModel={selectModel}
+            onSelectThinking={selectThinking}
             onSend={send}
             onSuggest={setDraft}
             runtimes={view.runtimes}
@@ -652,6 +676,7 @@ function ensureBinding(
       sessionId: null,
       lastSeenTurn: 0,
       modelId: null,
+      thinkingLevel: null,
       supportsResume: false,
       supportsLoad: false,
     },

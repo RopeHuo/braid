@@ -24,6 +24,40 @@ const cancelled = new Set()
 let sessionSequence = 0
 let messageSequence = 0
 
+const MODELS = [
+  { value: 'mock-model-a', name: 'Mock Model A' },
+  { value: 'mock-model-b', name: 'Mock Model B' },
+]
+const THINKING = [
+  { value: 'default', name: 'Model default', description: 'Use the model default' },
+  { value: 'low', name: 'Low' },
+  { value: 'high', name: 'High' },
+]
+const sessionConfigs = new Map()
+
+function configOptionsOf(sessionId) {
+  const current =
+    sessionConfigs.get(sessionId) ?? { model: 'mock-model-a', thinking: 'default' }
+  return [
+    {
+      type: 'select',
+      configId: 'model',
+      name: 'Model',
+      category: 'model',
+      currentValue: current.model,
+      options: MODELS,
+    },
+    {
+      type: 'select',
+      configId: 'thinking',
+      name: 'Thinking',
+      category: 'thought_level',
+      currentValue: current.thinking,
+      options: THINKING,
+    },
+  ]
+}
+
 const app = agent({ name })
   .onNotification(methods.agent.session.cancel, ({ params }) => {
     cancelled.add(params.sessionId)
@@ -33,10 +67,27 @@ const app = agent({ name })
     capabilities: { session: {} },
     info: { name, title, version: '0.1.0' },
   }))
-  .onRequest(methods.agent.session.new, () => ({
-    sessionId: `${sessionPrefix}-${++sessionSequence}`,
+  .onRequest(methods.agent.session.new, () => {
+    const sessionId = `${sessionPrefix}-${++sessionSequence}`
+    sessionConfigs.set(sessionId, { model: 'mock-model-a', thinking: 'default' })
+    return { sessionId, configOptions: configOptionsOf(sessionId) }
+  })
+  .onRequest(methods.agent.session.resume, ({ params }) => ({
+    configOptions: configOptionsOf(params.sessionId),
   }))
-  .onRequest(methods.agent.session.resume, () => ({}))
+  .onRequest('session/set_config_option', ({ params }) => {
+    if (params.type !== 'id') throw new Error('expected {type:"id", value}')
+    const current =
+      sessionConfigs.get(params.sessionId) ?? {
+        model: 'mock-model-a',
+        thinking: 'default',
+      }
+    if (params.configId === 'model') current.model = params.value
+    else if (params.configId === 'thinking') current.thinking = params.value
+    else throw new Error(`unknown configId ${params.configId}`)
+    sessionConfigs.set(params.sessionId, current)
+    return { configOptions: configOptionsOf(params.sessionId) }
+  })
   .onRequest(methods.agent.session.prompt, async ({ params, client }) => {
     const text = promptText(params.prompt)
     const mode = text.includes('You are joining an existing conversation in Braid')

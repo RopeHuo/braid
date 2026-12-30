@@ -3,7 +3,10 @@ import type { SessionUpdate as V2SessionUpdate } from '@agentclientprotocol/sdk/
 import {
   V2UpdateTranslator,
   mapStopReason,
+  readModelConfigV2,
+  readThinkingConfigV2,
 } from '../src/main/acp-dialect'
+import { readModelConfig, readThinkingConfig } from '../src/main/acp-v1'
 
 function translate(
   translator: V2UpdateTranslator,
@@ -299,6 +302,83 @@ describe('V2UpdateTranslator', () => {
     ]) {
       expect(translate(translator, update)).toEqual({ kind: 'drop' })
     }
+  })
+})
+
+describe('config option readers', () => {
+  const v2Options = [
+    {
+      type: 'select',
+      configId: 'model',
+      name: 'Model',
+      category: 'model',
+      currentValue: 'model-b',
+      options: [
+        { value: 'model-a', name: 'Model A' },
+        { value: 'model-b', name: 'Model B' },
+      ],
+    },
+    {
+      type: 'select',
+      configId: 'thinking',
+      name: 'Thinking',
+      category: 'thought_level',
+      currentValue: 'high',
+      options: [
+        { value: 'default', name: 'Model default' },
+        { value: 'high', name: 'High' },
+      ],
+    },
+  ]
+
+  it('extracts model and thinking options from the v2 shape', () => {
+    expect(readModelConfigV2(v2Options)).toMatchObject({
+      id: 'model',
+      currentValue: 'model-b',
+    })
+    expect(readThinkingConfigV2(v2Options)).toEqual({
+      id: 'thinking',
+      name: 'Thinking',
+      currentValue: 'high',
+      options: [
+        { value: 'default', name: 'Model default', description: null, group: null },
+        { value: 'high', name: 'High', description: null, group: null },
+      ],
+    })
+  })
+
+  it('extracts model and thinking options from the v1 shape', () => {
+    const v1Options = [
+      {
+        id: 'model',
+        name: 'Model',
+        category: 'model',
+        type: 'select',
+        currentValue: 'model-a',
+        options: [{ value: 'model-a', name: 'Model A' }],
+      },
+      {
+        id: 'thinking',
+        name: 'Thinking',
+        category: 'thought_level',
+        type: 'select',
+        currentValue: 'low',
+        options: [
+          { value: 'default', name: 'Model default' },
+          { value: 'low', name: 'Low' },
+        ],
+      },
+    ]
+
+    expect(readModelConfig(v1Options)?.currentValue).toBe('model-a')
+    expect(readThinkingConfig(v1Options)).toMatchObject({
+      id: 'thinking',
+      currentValue: 'low',
+    })
+    expect(readThinkingConfig(v1Options)?.options.map((o) => o.value)).toEqual([
+      'default',
+      'low',
+    ])
   })
 })
 

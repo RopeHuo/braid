@@ -27,6 +27,7 @@ import type {
   PreviewHandoffRequest,
   PromptRequest,
   SetModelRequest,
+  SetThinkingLevelRequest,
   UpdateStatus,
 } from '../shared/types'
 
@@ -313,6 +314,20 @@ function registerIpc(conversations: ConversationManager): void {
     }
     return conversations.setModel(request)
   })
+
+  ipcMain.handle(
+    'braid:set-thinking-level',
+    (_event, request: SetThinkingLevelRequest) => {
+      if (
+        typeof request?.conversationId !== 'string' ||
+        typeof request?.agentId !== 'string' ||
+        typeof request?.level !== 'string'
+      ) {
+        throw new Error('Invalid thinking level request.')
+      }
+      return conversations.setThinkingLevel(request)
+    },
+  )
 
   ipcMain.handle('braid:prompt', (_event, request: PromptRequest) => {
     if (

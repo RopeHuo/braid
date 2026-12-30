@@ -15,6 +15,7 @@ import type {
   AcpBackend,
   BackendCallbacks,
   ClientInfo,
+  ConfigOutcome,
   InitializeOutcome,
   SessionOutcome,
 } from './acp-backend'
@@ -22,9 +23,9 @@ import {
   V2UpdateTranslator,
   isKnownStopReason,
   mapStopReason,
-  readModelConfigV2,
+  readConfigsV2,
 } from './acp-dialect'
-import type { ModelConfigOption, PromptResult, StopReason } from '../shared/types'
+import type { PromptResult, StopReason } from '../shared/types'
 
 type TurnWaiter = {
   sessionId: string
@@ -116,25 +117,19 @@ export class V2Backend implements AcpBackend {
     )
     return {
       sessionId: session.sessionId,
-      modelConfig: readModelConfigV2(session.configOptions),
+      ...readConfigsV2(session.configOptions),
     }
   }
 
-  async resumeSession(
-    sessionId: string,
-    cwd: string,
-  ): Promise<{ modelConfig: ModelConfigOption | null }> {
+  async resumeSession(sessionId: string, cwd: string): Promise<ConfigOutcome> {
     const response = await this.connection.agent.request(
       methods.agent.session.resume,
       { sessionId, cwd, mcpServers: [] },
     )
-    return { modelConfig: readModelConfigV2(response.configOptions) }
+    return readConfigsV2(response.configOptions)
   }
 
-  async loadSession(
-    _sessionId: string,
-    _cwd: string,
-  ): Promise<{ modelConfig: ModelConfigOption | null }> {
+  async loadSession(_sessionId: string, _cwd: string): Promise<ConfigOutcome> {
     throw new Error('ACP v2 has no session/load; session/resume is used instead.')
   }
 
@@ -166,9 +161,11 @@ export class V2Backend implements AcpBackend {
     sessionId: string,
     configId: string,
     value: string,
-  ): Promise<ModelConfigOption | null> {
+  ): Promise<ConfigOutcome> {
     // session/set_config_option is outside the stable v2 request map, so the
     // typed overloads reject the literal; call it through the raw overload.
+    // The v2 value is the flattened tagged form {type:"id", value}, unlike
+    // v1's plain string.
     const request = this.connection.agent.request.bind(
       this.connection.agent,
     ) as (
@@ -178,9 +175,10 @@ export class V2Backend implements AcpBackend {
     const response = await request('session/set_config_option', {
       sessionId,
       configId,
+      type: 'id',
       value,
     })
-    return readModelConfigV2(response.configOptions)
+    return readConfigsV2(response.configOptions)
   }
 
   async cancel(sessionId: string): Promise<void> {

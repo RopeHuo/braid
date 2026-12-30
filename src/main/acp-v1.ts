@@ -12,6 +12,7 @@ import type {
   AcpBackend,
   BackendCallbacks,
   ClientInfo,
+  ConfigOutcome,
   InitializeOutcome,
   SessionOutcome,
 } from './acp-backend'
@@ -89,32 +90,26 @@ export class V1Backend implements AcpBackend {
     })
     return {
       sessionId: session.sessionId,
-      modelConfig: readModelConfig(session.configOptions),
+      ...readConfigs(session.configOptions),
     }
   }
 
-  async resumeSession(
-    sessionId: string,
-    cwd: string,
-  ): Promise<{ modelConfig: ModelConfigOption | null }> {
+  async resumeSession(sessionId: string, cwd: string): Promise<ConfigOutcome> {
     const response = await this.connection.agent.request('session/resume', {
       sessionId,
       cwd,
       mcpServers: [],
     })
-    return { modelConfig: readModelConfig(response.configOptions) }
+    return readConfigs(response.configOptions)
   }
 
-  async loadSession(
-    sessionId: string,
-    cwd: string,
-  ): Promise<{ modelConfig: ModelConfigOption | null }> {
+  async loadSession(sessionId: string, cwd: string): Promise<ConfigOutcome> {
     const response = await this.connection.agent.request('session/load', {
       sessionId,
       cwd,
       mcpServers: [],
     })
-    return { modelConfig: readModelConfig(response.configOptions) }
+    return readConfigs(response.configOptions)
   }
 
   async prompt(
@@ -133,7 +128,7 @@ export class V1Backend implements AcpBackend {
     sessionId: string,
     configId: string,
     value: string,
-  ): Promise<ModelConfigOption | null> {
+  ): Promise<ConfigOutcome> {
     const response = await this.connection.agent.request(
       'session/set_config_option',
       {
@@ -142,7 +137,7 @@ export class V1Backend implements AcpBackend {
         value,
       },
     )
-    return readModelConfig(response.configOptions)
+    return readConfigs(response.configOptions)
   }
 
   async cancel(sessionId: string): Promise<void> {
@@ -172,31 +167,67 @@ function describeAgent(initialized: InitializeResponse) {
 }
 
 export function readModelConfig(
-  options: SessionConfigOption[] | null | undefined,
+  options: readonly unknown[] | null | undefined,
 ): ModelConfigOption | null {
-  const option = options?.find(
-    (item) => item.category === 'model' && item.type === 'select',
+  return readSelectConfig(options, 'model')
+}
+
+export function readThinkingConfig(
+  options: readonly unknown[] | null | undefined,
+): ModelConfigOption | null {
+  return readSelectConfig(options, 'thought_level')
+}
+
+export function readConfigs(
+  options: readonly SessionConfigOption[] | null | undefined,
+): ConfigOutcome {
+  return {
+    modelConfig: readModelConfig(options),
+    thinkingConfig: readThinkingConfig(options),
+  }
+}
+
+function readSelectConfig(
+  options: readonly unknown[] | null | undefined,
+  category: string,
+): ModelConfigOption | null {
+  const list = (options ?? []) as Array<Record<string, unknown>>
+  const option = list.find(
+    (item) => item.category === category && item.type === 'select',
   )
-  if (!option || option.type !== 'select') return null
+  if (!option) return null
+  if (
+    typeof option.id !== 'string' ||
+    typeof option.currentValue !== 'string' ||
+    !Array.isArray(option.options)
+  ) {
+    return null
+  }
 
-  const rawOptions = option.options
   const entries: ModelConfigOption['options'] = []
-
-  for (const item of rawOptions) {
-    if ('group' in item) {
-      for (const child of item.options) {
+  for (const rawItem of option.options) {
+    const item = rawItem as Record<string, unknown>
+    if ('group' in item && Array.isArray(item.options)) {
+      const groupName = typeof item.name === 'string' ? item.name : ''
+      for (const rawChild of item.options) {
+        const child = rawChild as Record<string, unknown>
+        if (typeof child.value !== 'string' || typeof child.name !== 'string') {
+          continue
+        }
         entries.push({
           value: child.value,
           name: child.name,
-          description: child.description ?? null,
-          group: item.name,
+          description:
+            typeof child.description === 'string' ? child.description : null,
+          group: groupName,
         })
       }
-    } else {
+    } else if (typeof item.value === 'string' && typeof item.name === 'string') {
       entries.push({
         value: item.value,
         name: item.name,
-        description: item.description ?? null,
+        description:
+          typeof item.description === 'string' ? item.description : null,
         group: null,
       })
     }
@@ -204,7 +235,7 @@ export function readModelConfig(
 
   return {
     id: option.id,
-    name: option.name,
+    name: typeof option.name === 'string' ? option.name : '',
     currentValue: option.currentValue,
     options: entries,
   }
