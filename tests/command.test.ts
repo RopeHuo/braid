@@ -86,6 +86,13 @@ describe('nodeManagerBinDirs', () => {
   it('returns nothing for a home without version managers', async () => {
     const home = await mkdtemp(join(tmpdir(), 'braid-path-empty-'))
     try {
+      if (process.platform === 'win32') {
+        // Program Files\nodejs is machine-wide and independent of the fixture home.
+        expect(
+          nodeManagerBinDirs(home).every((dir) => !dir.startsWith(home)),
+        ).toBe(true)
+        return
+      }
       expect(nodeManagerBinDirs(home)).toEqual([])
     } finally {
       await rm(home, { recursive: true, force: true })
