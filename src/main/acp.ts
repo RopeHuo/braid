@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { statSync } from 'node:fs'
+import { readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
@@ -38,20 +38,98 @@ type PendingPermission = PermissionPrompt & {
 
 const INITIALIZE_TIMEOUT_MS = 15_000
 
-const PATH_ADDITIONS = process.platform === 'win32'
-  ? [
-      join(process.env['LOCALAPPDATA'] ?? join(homedir(), 'AppData', 'Local'), 'pnpm'),
-      join(process.env['APPDATA'] ?? join(homedir(), 'AppData', 'Roaming'), 'npm'),
-      join(homedir(), '.bun', 'bin'),
-      join(homedir(), '.cargo', 'bin'),
-    ]
-  : [
-      '/opt/homebrew/bin',
-      '/usr/local/bin',
-      join(homedir(), '.local', 'bin'),
-      join(homedir(), '.bun', 'bin'),
-      join(homedir(), '.cargo', 'bin'),
-    ]
+function isExistingDir(path: string): boolean {
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+function compareVersionNamesDesc(a: string, b: string): number {
+  const parts = (value: string) =>
+    value
+      .replace(/^v/, '')
+      .split('.')
+      .map((part) => Number.parseInt(part, 10))
+  const left = parts(a)
+  const right = parts(b)
+  const length = Math.max(left.length, right.length)
+  for (let i = 0; i < length; i += 1) {
+    const diff = (right[i] ?? 0) - (left[i] ?? 0)
+    if (diff !== 0) return diff
+  }
+  return b.localeCompare(a)
+}
+
+function enumeratedBinDirs(root: string, suffix: string[]): string[] {
+  let entries: string[]
+  try {
+    entries = readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort(compareVersionNamesDesc)
+  } catch {
+    return []
+  }
+  return entries
+    .map((name) => join(root, name, ...suffix))
+    .filter(isExistingDir)
+}
+
+export function nodeManagerBinDirs(home: string): string[] {
+  if (process.platform === 'win32') {
+    const appData = process.env['APPDATA'] ?? join(home, 'AppData', 'Roaming')
+    return [
+      join(process.env['ProgramFiles'] ?? 'C:\\Program Files', 'nodejs'),
+      ...enumeratedBinDirs(join(appData, 'nvm'), []),
+      join(home, '.volta', 'bin'),
+      join(home, '.local', 'share', 'mise', 'shims'),
+    ].filter(isExistingDir)
+  }
+  return [
+    ...enumeratedBinDirs(join(home, '.nvm', 'versions', 'node'), ['bin']),
+    ...enumeratedBinDirs(join(home, '.fnm', 'node-versions'), [
+      'installation',
+      'bin',
+    ]),
+    ...enumeratedBinDirs(join(home, '.local', 'state', 'fnm_multishells'), [
+      'bin',
+    ]),
+    join(home, '.volta', 'bin'),
+    join(home, '.nodenv', 'shims'),
+    join(home, '.nodenv', 'bin'),
+    join(home, '.local', 'share', 'mise', 'shims'),
+    join(home, '.asdf', 'shims'),
+  ].filter(isExistingDir)
+}
+
+function pathAdditions(): string[] {
+  const home = homedir()
+  const fixed =
+    process.platform === 'win32'
+      ? [
+          join(
+            process.env['LOCALAPPDATA'] ?? join(home, 'AppData', 'Local'),
+            'pnpm',
+          ),
+          join(process.env['APPDATA'] ?? join(home, 'AppData', 'Roaming'), 'npm'),
+          join(home, '.bun', 'bin'),
+          join(home, '.cargo', 'bin'),
+        ]
+      : [
+          '/opt/homebrew/bin',
+          '/usr/local/bin',
+          join(home, '.local', 'bin'),
+          join(home, '.bun', 'bin'),
+          join(home, '.cargo', 'bin'),
+        ]
+  // A GUI-launched app inherits a minimal PATH without version-manager bin
+  // dirs (nvm/fnm/volta/...), so `npx`/`node` in those dirs spawn ENOENT.
+  return [...new Set([...fixed, ...nodeManagerBinDirs(home)])].filter(
+    isExistingDir,
+  )
+}
 
 export class AcpSession {
   private child: ChildProcessWithoutNullStreams | null = null
@@ -410,7 +488,7 @@ function agentEnvironment(): NodeJS.ProcessEnv {
   const key =
     Object.keys(process.env).find((name) => name.toLowerCase() === 'path') ??
     'PATH'
-  const parts = [process.env[key], ...PATH_ADDITIONS].filter(
+  const parts = [process.env[key], ...pathAdditions()].filter(
     (part): part is string => Boolean(part),
   )
   return { ...process.env, [key]: parts.join(delimiter) }
